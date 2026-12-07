@@ -218,9 +218,9 @@ a{color:var(--tile)}
       <div><label class="f" for="sTz">Time zone</label><input type="text" id="sTz" placeholder="America/Toronto"></div>
     </div></div>
   </fieldset>
-  <fieldset id="ttBox"><legend><i data-i="table"></i>Brampton NW timetable</legend>
+  <fieldset id="ttBox"><legend><i data-i="table"></i><span id="ttName">Brampton NW</span>&nbsp;timetable</legend>
     <div class="muted" id="ttState"></div>
-    <p class="muted">Each January: open <a href="https://time.masumeen.org/?l=bramptonnw&amp;v=365">the year view on time.masumeen.org</a>, select the whole table, copy it, and paste it here.</p>
+    <p class="muted">Only needed if the automatic update ever stops working: open <a id="ttLink" href="https://time.masumeen.org/?l=bramptonnw&amp;v=365">the year view for this location on time.masumeen.org</a>, select the whole table, copy it, and paste it here. A table you paste takes priority over the automatic one.</p>
     <div class="g2"><div><label class="f" for="ttYear">Year of the table</label><input type="number" id="ttYear"></div><div></div></div>
     <label class="f" for="ttText">Pasted table</label><textarea id="ttText" placeholder="Jan 1   6:04   6:09   7:51   12:24   4:52   5:12   11:30 …"></textarea>
     <div class="btns"><button class="btn pri" id="ttSave"><i data-i="check"></i>Use this table</button></div>
@@ -268,7 +268,7 @@ body.adhan .bg::after{opacity:.35}
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
-const APP_VERSION='1.2',APP_UPDATED='6 December 2026';
+const APP_VERSION='1.3',APP_UPDATED='6 December 2026';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const I={schedule:'M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5M16 2v4M8 2v4M3 10h5M17.5 17.5 16 16.3V14M22 16a6 6 0 1 1-12 0 6 6 0 0 1 12 0z',moon:'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9zM19 2v4M21 4h-4',sliders:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',expand:'M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3',bell:'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',clock:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',music:'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',palette:'M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.5 3.3A1.7 1.7 0 0 1 12 22zM7.5 10.5h.01M12 7.5h.01M16.5 10.5h.01',pin:'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',table:'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18',monitor:'M2 3h20v14H2zM8 21h8M12 17v4',image:'M3 3h18v18H3zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21',play:'M7 4l13 8-13 8z',stop:'M6 6h12v12H6z',trash:'M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2',plus:'M12 5v14M5 12h14',check:'M20 6 9 17l-5-5',rewind:'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',pause:'M6 4h4v16H6zM14 4h4v16h-4z',x:'M18 6 6 18M6 6l12 12'};
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
@@ -306,7 +306,7 @@ const S=Object.assign({city:'Brampton NW',lat:43.745,lng:-79.8,tz:'America/Toron
   sched:[{id:'ahd',name:'Duʿāʾ ʿAhd',rec:'',mode:'fajr',off:10,time:'06:30',days:[0,1,2,3,4,5,6],on:true}]},store.get('settings2',{}));
 if(!S.v3){S.bgm='cal';S.v3=1}
 const save=()=>store.set('settings2',S);
-let RECS=store.get('recs',[]),TABLES=store.get('tables',{});
+let RECS=store.get('recs',[]),TABLES=store.get('tables2',null);if(!TABLES){TABLES={bramptonnw:store.get('tables',{})};store.set('tables2',TABLES)}
 const loc=()=>{const c=CITIES.find(c=>c[0]===S.city);return c?{name:c[0],lat:c[1],lng:c[2],tz:c[3],table:c[4]}:{name:'Custom location',lat:+S.lat,lng:+S.lng,tz:S.tz||devTz}};
 
 const OCC_STYLE={"wiladatofbibifatemaa": "Birth of Sayyidah Fāṭimah az-Zahrāʾ (ʿaf)", "wiladatofthimammuhammadbaqira": "Birth of Imām Muḥammad al-Bāqir (ʿa)", "shahadatofthimamaliunnaqia": "Martyrdom of Imām ʿAlī al-Hādī an-Naqī (ʿa)", "wiladatofthimammuhammadattaqia": "Birth of Imām Muḥammad at-Taqī al-Jawād (ʿa)", "wiladatofthefirstimamimamalia": "Birth of Imām ʿAlī (ʿa)", "wafatofbibizainaba": "Passing of Sayyidah Zaynab (ʿa)", "shahadatofthimammusaekazima": "Martyrdom of Imām Mūsā al-Kāẓim (ʿa)", "wafatofabutalibathefatherofimamalia": "Passing of Abū Ṭālib (ʿa), father of Imām ʿAlī (ʿa)", "merajthebeginningofthepropheticmissionbessaterasool": "Biʿthah and Miʿrāj of the Noble Prophet (ṣ)", "wiladatoftherdimamhusseina": "Birth of Imām Ḥusayn (ʿa)", "wiladatofhazratabbasa": "Birth of Ḥaḍrat ʿAbbās (ʿa)", "wiladatofthimamzainulabideena": "Birth of Imām ʿAlī Zaynul ʿĀbidīn (ʿa)", "wiladatofourpresentimamimamalmahdia": "Birth of Imām al-Mahdī (ʿaj)", "introductiontoramadhan": "Start of the month of Ramaḍān", "wafatofbibikhadijaa": "Passing of Lady Khadījah (ʿa)", "wiladatofndimamhassana": "Birth of Imām Ḥasan (ʿa)", "laylatulqadrshabezarbatimamalia": "Laylatul Qadr · night Imām ʿAlī (ʿa) was struck", "yawmezarbatimamalia": "Day Imām ʿAlī (ʿa) was struck", "laylatulqadrshabeshahadatimamalia": "Laylatul Qadr · night of Imām ʿAlī's martyrdom", "yaumeshahadatimamalia": "Martyrdom of Imām ʿAlī (ʿa)", "laylatulqadr": "Laylatul Qadr", "eidulfitr": "Eidul Fiṭr", "commemoratingyaumegham": "Yawm al-Gham: demolition of Jannatul Baqīʿ", "shahadatofthimamjafferassadiqa": "Martyrdom of Imām Jaʿfar aṣ-Ṣādiq (ʿa)", "wiladatofthimamaliarridhaa": "Birth of Imām ʿAlī ar-Riḍā (ʿa)", "shahadatofthimammuhammadtaqia": "Martyrdom of Imām Muḥammad at-Taqī al-Jawād (ʿa)", "shahadatofthimammuhammadbaqira": "Martyrdom of Imām Muḥammad al-Bāqir (ʿa)", "arafatdayshahadatofhazratmuslimbinaqil": "Day of ʿArafah · martyrdom of Ḥaḍrat Muslim ibn ʿAqīl", "eiduladha": "Eidul Aḍḥā", "wiladatofthimamaliannaqia": "Birth of Imām ʿAlī al-Hādī an-Naqī (ʿa)", "eideghadeer": "Eidul Ghadīr", "shahadatofthesonsofhazratmuslim": "Martyrdom of the sons of Ḥaḍrat Muslim ibn ʿAqīl", "eidemubahila": "Eidul Mubāhalah", "monthofmuharram": "Start of Muḥarram", "dayofashurashahadatofrdimamhusseina": "ʿĀshūrāʾ: martyrdom of Imām Ḥusayn (ʿa)", "shahadatofthimamzainulabideena": "Martyrdom of Imām ʿAlī Zaynul ʿĀbidīn (ʿa)", "thofimamhussaina": "30th day after ʿĀshūrāʾ", "shahadatofndimamhassana": "Martyrdom of Imām Ḥasan (ʿa)", "arbayeenthdayofimamhussainmartyrdomanniversary": "Arbaʿīn of Imām Ḥusayn (ʿa)", "wafatofthelastmessengerprophetmuhammadsaw": "Passing of the Noble Prophet (ṣ)", "shahadatofthimamaliarridhaa": "Martyrdom of Imām ʿAlī ar-Riḍā (ʿa)", "wafatofmasumahequma": "Passing of Lady Fāṭimah Maʿṣūmah (ʿaf)", "shahadatofthimamhasanalaskaria": "Martyrdom of Imām Ḥasan al-ʿAskarī (ʿa)", "eidezahra": "Eid az-Zahrāʾ", "wiladatofthelastmessengerofallahprophetmuhammadsawwiladatofthimamjafferassadiqa": "Birth of the Noble Prophet (ṣ) and Imām Jaʿfar aṣ-Ṣādiq (ʿa)", "wiladatofthimamhassanalaskaria": "Birth of Imām Ḥasan al-ʿAskarī (ʿa)", "wiladatofbibizainaba": "Birth of Sayyidah Zaynab (ʿa)"};
@@ -343,7 +343,7 @@ const hstr=h=>h&&h.m?`${h.d} ${MONTHS[h.m-1]} ${h.y} AH`:'';
 function dayTimes(y,m,d,L){
   const z=(r)=>({imsak:zoned(y,m,d,r[0],L.tz),fajr:zoned(y,m,d,r[1],L.tz),dhuhr:zoned(y,m,d,r[2],L.tz),maghrib:zoned(y,m,d,r[3],L.tz)});
   if(L.table){
-    const p=L.table==='bramptonnw'&&TABLES[y]&&TABLES[y][m+'-'+d];
+    const p=TABLES[L.table]&&TABLES[L.table][y]&&TABLES[L.table][y][m+'-'+d];
     if(p)return Object.assign(z(p),{src:'pasted'});
     const lt2=DATA&&DATA.locs&&DATA.locs[L.table]?DATA.locs[L.table]:(L.table==='bramptonnw'&&DATA&&DATA.times)||null;
     const q=lt2&&lt2[y]&&lt2[y][m+'-'+d];
@@ -551,22 +551,24 @@ function parseTable(txt){
 const AUTO=/github\.io$/.test(location.hostname);
 const upd=()=>{if(!DATA||!DATA.updated)return'';try{return new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'long',year:'numeric'}).format(new Date(DATA.updated))}catch(e){return''}};
 function renderTT(){
-  const L=loc(),yr=+ymd(new Date(),L.tz)[0];$('#ttBox').hidden=L.table!=='bramptonnw';
+  const L=loc(),yr=+ymd(new Date(),L.tz)[0];$('#ttBox').hidden=!L.table;
   const hj=DATA&&DATA.hijri&&DATA.hijri.length;
   const src=T?T.src:'';
   $('#locNote').textContent=src==='nearby'?(AUTO?`${L.name}'s own timetable hasn't been fetched from time.masumeen.org yet, so Brampton NW's times are shown for now (usually within 1–3 minutes). It will switch over after the next daily update.`:`${L.name}'s own timetable loads from time.masumeen.org on your GitHub website. Here, Brampton NW's times are shown instead (usually within 1–3 minutes).`):src==='auto'?`Timings for ${L.name} from time.masumeen.org.`:'';
   $('#hsrc').textContent=hj?(AUTO?`Hijrī dates and occasions come from jaffari.org and update automatically${upd()?' (last update '+upd()+')':''}. Months ahead use Jaffari's provisional dates until each moon sighting.`:`Hijrī dates and occasions were copied from jaffari.org${upd()?' on '+upd():''}. The GitHub website version keeps them up to date automatically.`):'Hijrī dates follow the Umm al-Qurā calendar. On the website version they update automatically from jaffari.org.';
   $('#onote').textContent=hj?('Dates and occasions come from jaffari.org. Months ahead are provisional until each month\'s moon sighting'+(AUTO?', and update automatically.':'.')):'Dates follow the Umm al-Qurā calendar. Moon sighting can shift them by a day or two. Set an adjustment in Settings to match your community.';
-  $('#ttState').textContent=TABLES[yr]?`Using the ${yr} table you added.`:(DATA&&DATA.times&&DATA.times[yr])?(AUTO?`Prayer times update automatically from time.masumeen.org${upd()?' (last update '+upd()+')':''}. You only need to paste a table if that ever stops working.`:`Using prayer times copied from time.masumeen.org${upd()?' on '+upd():''}.`):TABLES[yr]?`Using the ${yr} table you added.`:yr===2026?'Using the 2026 table built into the app.':`No ${yr} table yet, so the 2026 table is being used. Paste this year's table below.`;
-  $('#ttYears').innerHTML=Object.keys(TABLES).map(y=>`<div class="rec"><span>${esc(y)} table · ${Object.keys(TABLES[y]).length} days</span><button class="btn" data-ty="${esc(y)}">${ic('trash')}Remove</button></div>`).join('');
+  const tb=TABLES[L.table]||{},lt=L.table&&DATA&&((DATA.locs&&DATA.locs[L.table])||(L.table==='bramptonnw'&&DATA.times));
+  if(L.table){$('#ttName').textContent=L.name;$('#ttLink').href='https://time.masumeen.org/?l='+L.table+'&v=365'}
+  $('#ttState').textContent=tb[yr]?`Using the ${yr} table you added for ${L.name}.`:(lt&&lt[yr])?(AUTO?`Prayer times for ${L.name} update automatically from time.masumeen.org${upd()?' (last update '+upd()+')':''}. You only need to paste a table if that ever stops working.`:`Using prayer times for ${L.name} copied from time.masumeen.org${upd()?' on '+upd():''}.`):(L.table==='bramptonnw'&&yr===2026)?'Using the 2026 table built into the app.':`No ${yr} table for ${L.name} yet, so Brampton NW's times are being used. The daily update adds it automatically, or you can paste it below.`;
+  $('#ttYears').innerHTML=Object.keys(tb).map(y=>`<div class="rec"><span>${esc(y)} table you added · ${Object.keys(tb[y]).length} days</span><button class="btn" data-ty="${esc(y)}">${ic('trash')}Remove</button></div>`).join('');
 }
 $('#ttSave').onclick=()=>{const y=+$('#ttYear').value,{out,n}=parseTable($('#ttText').value);
   if(!y||y<2020||y>2100){$('#ttMsg').textContent='Enter the year the table is for.';return}
   if(n<28){$('#ttMsg').textContent=`Only ${n} days could be read. Copy the whole table from the year view and try again.`;return}
-  TABLES[y]=Object.assign(TABLES[y]||{},out);store.set('tables',TABLES);const L=loc(),k='12-6',p=out['1-1'];
+  const L0=loc();TABLES[L0.table]=TABLES[L0.table]||{};TABLES[L0.table][y]=Object.assign(TABLES[L0.table][y]||{},out);store.set('tables2',TABLES);const L=loc(),k='12-6',p=out['1-1'];
   $('#ttMsg').textContent=`Saved ${n} days for ${y}.`+(p?` 1 January: Imsāk ${Math.floor(p[0]/60)}:${String(p[0]%60).padStart(2,'0')}, Fajr ${Math.floor(p[1]/60)}:${String(p[1]%60).padStart(2,'0')}, Ẓuhr ${Math.floor(p[2]/60)}:${String(p[2]%60).padStart(2,'0')}, Maghrib ${Math.floor(p[3]/60)}:${String(p[3]%60).padStart(2,'0')}. Please compare with the site.`:'');
   $('#ttText').value='';recompute(new Date());tick()};
-$('#ttYears').addEventListener('click',e=>{const y=(e.target.closest('button')||{}).dataset?.ty;if(y){delete TABLES[y];store.set('tables',TABLES);recompute(new Date());tick()}});
+$('#ttYears').addEventListener('click',e=>{const y=(e.target.closest('button')||{}).dataset?.ty;if(y){const L0=loc();if(TABLES[L0.table])delete TABLES[L0.table][y];store.set('tables2',TABLES);recompute(new Date());tick()}});
 
 /* ---- gallery ---- */
 const SCN={karbala:'Shrines of Karbalāʾ',madinah:'Green dome of Madīnah',mashhad:'Golden dome of Mashhad',kaabah:'The Kaʿbah in Ḥajj season',lanterns:'Lanterns and crescent',skyline:'Domes and minarets'};

@@ -24,7 +24,14 @@ button{cursor:pointer}
 .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .nav button,.btn,.tabs button{display:inline-flex;align-items:center;justify-content:center;gap:8px}
 legend,.ph h2{display:flex;align-items:center;gap:10px}
-legend .ic{color:var(--tile)}.ph h2 .ic{width:28px;height:28px;color:var(--tile)}
+legend .ic,.ddh .ic{color:var(--tile)}
+.dd summary{list-style:none;cursor:pointer;display:block;min-height:44px}.dd summary::-webkit-details-marker{display:none}
+.ddh{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px}.ddh .chev{margin-inline-start:auto;display:grid;transition:transform .2s}.ddh .chev .ic{color:var(--mute)}
+.dd summary .muted{display:block;margin-top:4px}.dd .chev{transform:none}.dd[open]>summary .chev{transform:rotate(180deg)}
+fieldset.sx{padding:12px 0}.sx>.dd>summary{min-height:52px;display:flex;flex-direction:column;justify-content:center}.sx>.dd[open]>summary{margin-bottom:6px}
+.subdd{margin-top:18px;border:1px solid var(--line);border-radius:14px;padding:10px 14px;background:var(--bg)}.subdd .ddh{font-size:17px}
+.cols{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}.cols span{padding:5px 11px;border-radius:999px;background:var(--soft);border:1px solid var(--line);font-size:15px;font-weight:500}
+.tsel{display:flex;flex-wrap:wrap;gap:8px}.tsel label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--bg);font-size:16px;cursor:pointer}.tsel input{width:20px;height:20px;accent-color:var(--tile)}.ph h2 .ic{width:28px;height:28px;color:var(--tile)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -68,6 +75,7 @@ legend .ic{color:var(--tile)}.ph h2 .ic{width:28px;height:28px;color:var(--tile)
 .list .tm{font-size:clamp(26px,2.8vw,40px);font-variant-numeric:tabular-nums;white-space:nowrap}
 .list li.on{background:var(--tile);color:var(--panel);border-color:transparent}
 .list li.past .tm{opacity:.5}
+.list.many li{padding:9px 14px}.list.many .nm{font-size:clamp(18px,1.7vw,24px)}.list.many .tm{font-size:clamp(22px,2.3vw,32px)}
 .bell{width:20px;height:20px;opacity:.85}
 .method{font-size:13px;color:var(--mute);margin:10px 6px 0}
 .bg.photo~.app .main>div:first-child{background:color-mix(in srgb,var(--panel) 55%,transparent);backdrop-filter:blur(12px);border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:20px;padding:18px 24px 22px;justify-self:start}
@@ -197,46 +205,49 @@ a{color:var(--tile)}
 
 <div class="sheet" id="settings" role="dialog" aria-modal="true" aria-labelledby="sh"><div class="pane">
   <div class="ph"><h2 id="sh"><i data-i="sliders"></i>Settings</h2><button class="x" data-close aria-label="Close">×</button></div>
-  <fieldset><legend><i data-i="palette"></i>Look</legend>
+  <fieldset class="sx"><details class="dd"><summary><span class="ddh"><i data-i="palette"></i><span>Look</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted" id="lookSub">Mode, colours, background and times shown</span></summary>
     <div class="g2">
       <div><label class="f" for="sMode">Mode</label><select id="sMode"><option value="auto">Follow device</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
       <div><label class="f" for="sTheme">Colours</label><select id="sTheme"></select></div>
     </div>
     <label class="f" for="sBg">Background</label><select id="sBg"><option value="cal">Photo for the Islamic month</option><option value="scene">Painted scene for the Islamic month</option><option value="photo">Photos I add on this device</option><option value="plain">Plain colour</option></select>
+    <label class="f">Times to show on the clock</label>
+    <div class="tsel" id="sShow"></div>
     <div class="btns"><button class="btn pri" data-open="gallery"><i data-i="image"></i>See all month backgrounds</button></div>
     <label class="f" for="pMonth">Add a photo for</label>
     <div class="g2"><select id="pMonth"></select><input type="file" id="pFile" accept="image/*" aria-label="Choose photo"></div>
     <div class="btns"><button class="btn" id="pDel"><i data-i="trash"></i>Remove photo for this month</button></div>
     <div class="msg" id="pMsg"></div>
-  </fieldset>
-  <fieldset><legend><i data-i="pin"></i>Location</legend>
+  </details></fieldset>
+  <fieldset class="sx"><details class="dd"><summary><span class="ddh"><i data-i="pin"></i><span>Location</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted" id="locSub"></span></summary>
+    <div class="muted" id="ttState"></div>
     <label class="f" for="sCity">City</label><select id="sCity"></select>
-    <p class="muted" id="locNote" style="margin-bottom:0"></p>
     <div id="custom" hidden><div class="g3">
       <div><label class="f" for="sLat">Latitude</label><input type="number" id="sLat" step="0.0001"></div>
       <div><label class="f" for="sLng">Longitude</label><input type="number" id="sLng" step="0.0001"></div>
       <div><label class="f" for="sTz">Time zone</label><input type="text" id="sTz" placeholder="America/Toronto"></div>
     </div></div>
-  </fieldset>
-  <fieldset id="ttBox"><legend><i data-i="table"></i><span id="ttName">Brampton NW</span>&nbsp;timetable</legend>
-    <div class="muted" id="ttState"></div>
-    <p class="muted">Only needed if the automatic update ever stops working: open <a id="ttLink" href="https://time.masumeen.org/?l=bramptonnw&amp;v=365">the year view for this location on time.masumeen.org</a>, select the whole table, copy it, and paste it here. A table you paste takes priority over the automatic one.</p>
-    <div class="g2"><div><label class="f" for="ttYear">Year of the table</label><input type="number" id="ttYear"></div><div></div></div>
-    <label class="f" for="ttText">Pasted table</label><textarea id="ttText" placeholder="Jan 1   6:04   6:09   7:51   12:24   4:52   5:12   11:30 …"></textarea>
-    <div class="btns"><button class="btn pri" id="ttSave"><i data-i="check"></i>Use this table</button></div>
-    <div class="msg" id="ttMsg"></div>
-    <div id="ttYears"></div>
-  </fieldset>
-  <fieldset><legend><i data-i="monitor"></i>Display</legend>
+    <div class="subdd" id="ttBox"><details class="dd"><summary><span class="ddh"><i data-i="table"></i><span>Custom timetable</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted" id="ttSub"></span></summary>
+      <p class="muted">Use your own prayer times. Paste a full year's timetable, one day per line, with the columns in this order:</p>
+      <div class="cols"><span>Date</span><span>Imsāk</span><span>Fajr</span><span>Sunrise</span><span>Ẓuhr</span><span>Sunset</span><span>Maghrib</span></div>
+      <p class="muted">Write the date like "Jan 1" and times like "6:04". A Midnight column at the end is fine too. A year view copied from <a href="https://time.masumeen.org/">time.masumeen.org</a> is already in this order. Saving switches the clock to "Custom timetable" under City, and you can switch back any time.</p>
+      <div class="g2"><div><label class="f" for="ttYear">Year of the table</label><input type="number" id="ttYear"></div><div></div></div>
+      <label class="f" for="ttText">Pasted table</label><textarea id="ttText" placeholder="Jan 1   6:04   6:09   7:51   12:24   4:52   5:12"></textarea>
+      <div class="btns"><button class="btn pri" id="ttSave"><i data-i="check"></i>Save and use custom timetable</button></div>
+      <div class="msg" id="ttMsg"></div>
+      <div id="ttYears"></div>
+    </details></div>
+  </details></fieldset>
+  <fieldset class="sx"><details class="dd"><summary><span class="ddh"><i data-i="monitor"></i><span>Display</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted">Clock format, screen and Hijrī date</span></summary>
+
     <div class="g2">
       <div><label class="f" for="sFmt">Clock</label><select id="sFmt"><option value="12">12-hour</option><option value="24">24-hour</option></select></div>
       <div><label class="f" for="sSleep">Screen when nobody is using it</label><select id="sSleep"><option value="0">Always on</option><option value="15">Black after 15 seconds</option><option value="30">Black after 30 seconds</option><option value="60">Black after 1 minute</option><option value="300">Black after 5 minutes</option></select></div>
       <div><label class="f" for="sAdj">Hijrī date adjustment (only when Jaffari dates are unavailable)</label><select id="sAdj"><option value="-2">−2 days</option><option value="-1">−1 day</option><option value="0">None</option><option value="1">+1 day</option><option value="2">+2 days</option></select></div>
     </div>
-    <p class="muted" id="hsrc"></p>
-  </fieldset>
-  <p class="muted">For an always-on display: plug the tablet in, tap Full screen, and turn off auto-lock in the tablet's settings.</p>
-  <p class="muted" id="ver" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)"></p>
+    </details></fieldset>
+  <p class="muted" style="margin:18px 0 0;padding-top:14px;border-top:1px solid var(--line)">Ṣalāh timings for the GTA from time.masumeen.org · Hijrī dates and occasions from jaffari.org</p>
+  <p class="muted" id="ver" style="margin-top:6px"></p>
 </div></div>
 
 <style>
@@ -268,17 +279,19 @@ body.adhan .bg::after{opacity:.35}
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
-const APP_VERSION='1.3',APP_UPDATED='6 December 2026';
+const APP_VERSION='1.10',APP_UPDATED='7 December 2026';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const I={schedule:'M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5M16 2v4M8 2v4M3 10h5M17.5 17.5 16 16.3V14M22 16a6 6 0 1 1-12 0 6 6 0 0 1 12 0z',moon:'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9zM19 2v4M21 4h-4',sliders:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',expand:'M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3',bell:'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',clock:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',music:'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',palette:'M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.5 3.3A1.7 1.7 0 0 1 12 22zM7.5 10.5h.01M12 7.5h.01M16.5 10.5h.01',pin:'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',table:'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18',monitor:'M2 3h20v14H2zM8 21h8M12 17v4',image:'M3 3h18v18H3zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21',play:'M7 4l13 8-13 8z',stop:'M6 6h12v12H6z',trash:'M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2',plus:'M12 5v14M5 12h14',check:'M20 6 9 17l-5-5',rewind:'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',pause:'M6 4h4v16H6zM14 4h4v16h-4z',x:'M18 6 6 18M6 6l12 12'};
+const I={schedule:'M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5M16 2v4M8 2v4M3 10h5M17.5 17.5 16 16.3V14M22 16a6 6 0 1 1-12 0 6 6 0 0 1 12 0z',moon:'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9zM19 2v4M21 4h-4',sliders:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',expand:'M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3',bell:'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',clock:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',music:'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',palette:'M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.5 3.3A1.7 1.7 0 0 1 12 22zM7.5 10.5h.01M12 7.5h.01M16.5 10.5h.01',pin:'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',table:'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18',monitor:'M2 3h20v14H2zM8 21h8M12 17v4',image:'M3 3h18v18H3zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21',play:'M7 4l13 8-13 8z',stop:'M6 6h12v12H6z',trash:'M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2',plus:'M12 5v14M5 12h14',check:'M20 6 9 17l-5-5',chev:'M6 9l6 6 6-6',rewind:'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',pause:'M6 4h4v16H6zM14 4h4v16h-4z',x:'M18 6 6 18M6 6l12 12'};
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
 $$('i[data-i]').forEach(e=>e.outerHTML=ic(e.dataset.i));
 /* Brampton NW 2026 from time.masumeen.org: [fajr, dhuhr, maghrib] in minutes after midnight, standard time (EST). Imsāk = Fajr − 5. */
 const BRAMPTON=[[369,744,1032],[369,744,1033],[369,745,1034],[370,745,1035],[370,746,1036],[370,746,1037],[370,747,1038],[369,747,1039],[369,748,1040],[369,748,1041],[369,748,1042],[369,749,1043],[369,749,1044],[368,749,1045],[368,750,1046],[368,750,1048],[367,750,1049],[367,751,1050],[366,751,1051],[366,751,1053],[365,752,1054],[365,752,1055],[364,752,1056],[364,752,1058],[363,753,1059],[362,753,1060],[362,753,1061],[361,753,1063],[360,753,1064],[359,754,1065],[358,754,1067],[357,754,1068],[357,754,1069],[356,754,1071],[355,754,1072],[354,754,1073],[353,754,1075],[351,754,1076],[350,755,1077],[349,755,1078],[348,755,1080],[347,755,1081],[346,755,1082],[344,755,1084],[343,754,1085],[342,754,1086],[340,754,1087],[339,754,1089],[338,754,1090],[336,754,1091],[335,754,1093],[333,754,1094],[332,754,1095],[330,754,1096],[329,753,1098],[327,753,1099],[326,753,1100],[324,753,1102],[322,753,1103],[321,753,1104],[319,752,1105],[317,752,1107],[316,752,1108],[314,752,1109],[312,752,1110],[310,751,1112],[309,751,1113],[307,751,1114],[305,751,1115],[303,750,1117],[301,750,1118],[299,750,1119],[297,749,1120],[296,749,1122],[294,749,1123],[292,749,1124],[290,748,1125],[288,748,1127],[286,748,1128],[284,747,1129],[282,747,1130],[280,747,1132],[278,747,1133],[276,746,1134],[274,746,1135],[272,746,1136],[270,745,1138],[268,745,1139],[265,745,1140],[263,744,1141],[261,744,1143],[259,744,1144],[257,744,1145],[255,743,1146],[253,743,1148],[251,743,1149],[249,742,1150],[247,742,1151],[245,742,1153],[243,742,1154],[241,741,1155],[238,741,1156],[236,741,1158],[234,741,1159],[232,740,1160],[230,740,1161],[228,740,1163],[226,740,1164],[224,739,1165],[222,739,1166],[220,739,1168],[217,739,1169],[215,739,1170],[213,738,1171],[211,738,1173],[209,738,1174],[207,738,1175],[205,738,1176],[203,738,1178],[201,738,1179],[196,737,1181],[194,737,1182],[192,737,1184],[190,737,1185],[188,737,1186],[186,737,1187],[184,737,1189],[182,737,1190],[180,737,1191],[178,737,1192],[176,737,1193],[175,737,1194],[173,737,1196],[171,737,1197],[169,737,1198],[167,737,1199],[165,737,1200],[164,737,1201],[162,737,1202],[160,737,1203],[159,737,1204],[157,737,1205],[155,737,1206],[154,737,1207],[152,737,1208],[151,738,1209],[150,738,1210],[148,738,1211],[147,738,1212],[146,738,1213],[144,738,1214],[144,738,1214],[143,738,1215],[142,739,1215],[141,739,1216],[140,739,1217],[139,739,1218],[138,739,1218],[138,739,1219],[137,740,1220],[136,740,1220],[136,740,1221],[135,740,1221],[135,740,1222],[134,741,1222],[134,741,1223],[134,741,1223],[134,741,1223],[134,742,1224],[134,742,1224],[134,742,1224],[134,742,1225],[134,742,1225],[135,743,1225],[135,743,1225],[135,743,1225],[136,743,1225],[137,743,1225],[137,744,1225],[138,744,1225],[139,744,1225],[141,744,1224],[142,745,1224],[143,745,1224],[144,745,1223],[145,745,1223],[146,745,1222],[148,745,1222],[149,746,1222],[151,746,1221],[152,746,1220],[153,746,1220],[155,746,1219],[157,746,1218],[158,746,1218],[160,746,1217],[161,747,1216],[163,747,1215],[165,747,1214],[166,747,1214],[168,747,1213],[170,747,1212],[172,747,1211],[174,747,1210],[175,747,1209],[177,747,1208],[179,747,1206],[181,747,1205],[183,747,1204],[184,747,1203],[186,747,1202],[188,747,1200],[188,747,1200],[190,747,1199],[192,747,1198],[193,746,1197],[195,746,1195],[197,746,1194],[199,746,1192],[201,746,1191],[203,746,1190],[204,746,1188],[206,746,1187],[208,745,1185],[210,745,1184],[211,745,1182],[213,745,1181],[215,745,1179],[216,744,1177],[218,744,1176],[220,744,1174],[222,744,1172],[223,743,1171],[225,743,1169],[226,743,1167],[228,743,1166],[230,742,1164],[231,742,1162],[233,742,1160],[234,742,1159],[236,741,1157],[237,741,1155],[239,741,1153],[240,740,1151],[242,740,1150],[243,740,1148],[245,739,1146],[246,739,1144],[248,739,1142],[249,738,1140],[251,738,1139],[252,738,1137],[253,737,1135],[255,737,1133],[256,737,1131],[258,736,1129],[259,736,1127],[260,735,1125],[262,735,1124],[263,735,1122],[264,734,1120],[266,734,1118],[267,734,1116],[268,733,1114],[270,733,1112],[271,733,1111],[272,732,1109],[273,732,1107],[275,732,1105],[276,731,1103],[277,731,1101],[279,731,1100],[280,730,1098],[282,730,1094],[284,729,1092],[285,729,1091],[286,729,1089],[287,728,1087],[288,728,1086],[290,728,1084],[291,728,1082],[292,727,1080],[293,727,1079],[295,727,1077],[296,727,1076],[297,726,1074],[298,726,1072],[299,726,1071],[301,726,1069],[302,725,1067],[303,725,1066],[304,725,1064],[305,725,1063],[307,725,1061],[308,725,1060],[309,724,1058],[310,724,1057],[311,724,1055],[312,724,1054],[314,724,1053],[315,724,1051],[316,724,1050],[317,724,1048],[318,724,1047],[318,724,1047],[319,724,1046],[321,724,1045],[322,724,1043],[323,724,1042],[324,724,1041],[325,724,1040],[326,724,1039],[327,724,1038],[329,724,1036],[330,724,1035],[331,724,1034],[332,725,1033],[333,725,1032],[334,725,1032],[335,725,1031],[336,725,1030],[338,726,1029],[339,726,1028],[340,726,1027],[341,726,1027],[342,726,1026],[343,727,1025],[344,727,1025],[345,727,1024],[346,728,1024],[347,728,1023],[348,728,1023],[349,729,1022],[350,729,1022],[352,730,1022],[353,730,1021],[353,731,1021],[354,731,1021],[355,731,1021],[356,732,1021],[357,732,1021],[358,733,1021],[358,733,1021],[359,734,1021],[360,734,1021],[361,735,1021],[361,735,1021],[362,736,1022],[363,736,1022],[363,737,1022],[364,737,1023],[364,738,1023],[365,738,1024],[365,739,1024],[366,739,1025],[366,740,1025],[367,740,1026],[367,740,1026],[368,741,1027],[368,741,1028],[368,742,1028],[369,742,1029],[369,743,1030],[369,743,1031],[369,744,1032]];
 const T0='America/Toronto';
 const MASUMEEN=[['MIC Brampton',43.70,-79.75,T0,'mic'],['JCC Thornhill',43.84,-79.45,T0,'jcc'],['RCC Hamilton',43.25,-79.87,T0,'rcc'],['ZCC Barrie',44.39,-79.69,T0,'zcc'],['Brampton NE',43.75,-79.70,T0,'bramptonne'],['Brampton NW',43.745,-79.8,T0,'bramptonnw'],['Downtown Toronto',43.65,-79.38,T0,'downtown'],['Milton',43.52,-79.88,T0,'milton'],['Oakville',43.45,-79.69,T0,'oakville'],['Newmarket',44.06,-79.46,T0,'newmarket'],['Ajax',43.85,-79.02,T0,'ajax'],['GTA (old timings)',43.70,-79.42,T0,'old']];
-const CITIES=[...MASUMEEN,['Toronto',43.6532,-79.3832,'America/Toronto'],['Mississauga',43.589,-79.6441,'America/Toronto'],['Ottawa',45.4215,-75.6972,'America/Toronto'],['Montréal',45.5019,-73.5674,'America/Toronto'],['Calgary',51.0447,-114.0719,'America/Edmonton'],['Edmonton',53.5461,-113.4938,'America/Edmonton'],['Vancouver',49.2827,-123.1207,'America/Vancouver'],['Dearborn',42.3223,-83.1763,'America/Detroit'],['New York',40.7128,-74.006,'America/New_York'],['Houston',29.7604,-95.3698,'America/Chicago'],['London',51.5074,-0.1278,'Europe/London'],['Birmingham',52.4862,-1.8904,'Europe/London'],['Dubai',25.2048,55.2708,'Asia/Dubai'],['Karachi',24.8607,67.0011,'Asia/Karachi'],['Lucknow',26.8467,80.9462,'Asia/Kolkata'],['Mumbai',19.076,72.8777,'Asia/Kolkata'],['Najaf',32.0259,44.3462,'Asia/Baghdad'],['Karbalāʾ',32.616,44.0249,'Asia/Baghdad'],['Qum',34.6416,50.8746,'Asia/Tehran'],['Mashhad',36.2605,59.6168,'Asia/Tehran'],['Beirut',33.8938,35.5018,'Asia/Beirut'],['Dar es Salaam',-6.7924,39.2083,'Africa/Dar_es_Salaam'],['Nairobi',-1.2921,36.8219,'Africa/Nairobi'],['Sydney',-33.8688,151.2093,'Australia/Sydney'],['Melbourne',-37.8136,144.9631,'Australia/Melbourne']];
+const CUSTOM_CITY=['Custom timetable',43.65,-79.38,T0,'custom'];
+const CITIES=[...MASUMEEN,CUSTOM_CITY,['Toronto',43.6532,-79.3832,'America/Toronto'],['Mississauga',43.589,-79.6441,'America/Toronto'],['Ottawa',45.4215,-75.6972,'America/Toronto'],['Montréal',45.5019,-73.5674,'America/Toronto'],['Calgary',51.0447,-114.0719,'America/Edmonton'],['Edmonton',53.5461,-113.4938,'America/Edmonton'],['Vancouver',49.2827,-123.1207,'America/Vancouver'],['Dearborn',42.3223,-83.1763,'America/Detroit'],['New York',40.7128,-74.006,'America/New_York'],['Houston',29.7604,-95.3698,'America/Chicago'],['London',51.5074,-0.1278,'Europe/London'],['Birmingham',52.4862,-1.8904,'Europe/London'],['Dubai',25.2048,55.2708,'Asia/Dubai'],['Karachi',24.8607,67.0011,'Asia/Karachi'],['Lucknow',26.8467,80.9462,'Asia/Kolkata'],['Mumbai',19.076,72.8777,'Asia/Kolkata'],['Najaf',32.0259,44.3462,'Asia/Baghdad'],['Karbalāʾ',32.616,44.0249,'Asia/Baghdad'],['Qum',34.6416,50.8746,'Asia/Tehran'],['Mashhad',36.2605,59.6168,'Asia/Tehran'],['Beirut',33.8938,35.5018,'Asia/Beirut'],['Dar es Salaam',-6.7924,39.2083,'Africa/Dar_es_Salaam'],['Nairobi',-1.2921,36.8219,'Africa/Nairobi'],['Sydney',-33.8688,151.2093,'Australia/Sydney'],['Melbourne',-37.8136,144.9631,'Australia/Melbourne']];
 const ROWS=[['imsak','Imsāk'],['fajr','Fajr'],['dhuhr','Ẓuhr'],['maghrib','Maghrib']];
+const ALLROWS=[['imsak','Imsāk'],['fajr','Fajr'],['sunrise','Sunrise'],['dhuhr','Ẓuhr'],['sunset','Sunset'],['maghrib','Maghrib'],['midnight','Midnight']];
 const PN=Object.fromEntries(ROWS);
 const MONTHS=['Muḥarram','Ṣafar','Rabīʿ al-Awwal','Rabīʿ al-Ākhir','Jumādā al-Ūlā','Jumādā al-Ākhirah','Rajab','Shaʿbān','Shahr Ramaḍān','Shawwāl','Dhul Qaʿdah','Dhul Ḥijjah'];
 const EVENTS=[[1,1,'Islamic New Year'],[1,10,'ʿĀshūrāʾ: martyrdom of Imām Ḥusayn (ʿa)'],[2,20,'Arbaʿīn of Imām Ḥusayn (ʿa)'],[2,28,'Passing of the Noble Prophet (ṣ) and martyrdom of Imām Ḥasan (ʿa)'],[3,17,'Birth of the Noble Prophet (ṣ) and Imām Jaʿfar aṣ-Ṣādiq (ʿa)'],[6,20,'Birth of Sayyidah Fāṭimah az-Zahrāʾ (ʿaf)'],[7,13,'Birth of Imām ʿAlī (ʿa)'],[7,27,'Biʿthah of the Noble Prophet (ṣ)'],[8,3,'Birth of Imām Ḥusayn (ʿa)'],[8,15,'Birth of Imām al-Mahdī (ʿaj)'],[9,1,'Start of the month of Ramaḍān'],[9,15,'Birth of Imām Ḥasan (ʿa)'],[9,21,'Martyrdom of Imām ʿAlī (ʿa)'],[9,23,'Laylatul Qadr (23rd night)'],[10,1,'Eidul Fiṭr'],[11,11,'Birth of Imām ʿAlī ar-Riḍā (ʿa)'],[12,9,'Day of ʿArafah'],[12,10,'Eidul Aḍḥā'],[12,18,'Eidul Ghadīr'],[12,24,'Eidul Mubāhalah']];
@@ -302,11 +315,11 @@ const photoURL=m=>'bg/month-'+String(m).padStart(2,'0')+'.jpg';
 
 const store={get(k,d){try{const v=localStorage.getItem('mihrab.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mihrab.'+k,JSON.stringify(v))}catch(e){}}};
 let devTz='America/Toronto';try{devTz=Intl.DateTimeFormat().resolvedOptions().timeZone||devTz}catch(e){}
-const S=Object.assign({city:'Brampton NW',lat:43.745,lng:-79.8,tz:'America/Toronto',fmt:'12',adj:0,az:{imsak:false,fajr:true,dhuhr:true,maghrib:true},snd:'chime',sleep:30,mode:'auto',theme:'month',bgm:'scene',
+const S=Object.assign({city:'Brampton NW',lat:43.745,lng:-79.8,tz:'America/Toronto',fmt:'12',adj:0,az:{imsak:false,fajr:true,dhuhr:true,maghrib:true},snd:'chime',sleep:30,show:['imsak','fajr','dhuhr','maghrib'],mode:'auto',theme:'month',bgm:'scene',
   sched:[{id:'ahd',name:'Duʿāʾ ʿAhd',rec:'',mode:'fajr',off:10,time:'06:30',days:[0,1,2,3,4,5,6],on:true}]},store.get('settings2',{}));
 if(!S.v3){S.bgm='cal';S.v3=1}
 const save=()=>store.set('settings2',S);
-let RECS=store.get('recs',[]),TABLES=store.get('tables2',null);if(!TABLES){TABLES={bramptonnw:store.get('tables',{})};store.set('tables2',TABLES)}
+let RECS=store.get('recs',[]),TABLES=store.get('tables2',null);if(!TABLES){TABLES={bramptonnw:store.get('tables',{})}}if(!TABLES.custom){TABLES.custom={};for(const k in TABLES)if(k!=='custom')for(const y in TABLES[k])TABLES.custom[y]=Object.assign(TABLES.custom[y]||{},TABLES[k][y]);}store.set('tables2',TABLES)
 const loc=()=>{const c=CITIES.find(c=>c[0]===S.city);return c?{name:c[0],lat:c[1],lng:c[2],tz:c[3],table:c[4]}:{name:'Custom location',lat:+S.lat,lng:+S.lng,tz:S.tz||devTz}};
 
 const OCC_STYLE={"wiladatofbibifatemaa": "Birth of Sayyidah Fāṭimah az-Zahrāʾ (ʿaf)", "wiladatofthimammuhammadbaqira": "Birth of Imām Muḥammad al-Bāqir (ʿa)", "shahadatofthimamaliunnaqia": "Martyrdom of Imām ʿAlī al-Hādī an-Naqī (ʿa)", "wiladatofthimammuhammadattaqia": "Birth of Imām Muḥammad at-Taqī al-Jawād (ʿa)", "wiladatofthefirstimamimamalia": "Birth of Imām ʿAlī (ʿa)", "wafatofbibizainaba": "Passing of Sayyidah Zaynab (ʿa)", "shahadatofthimammusaekazima": "Martyrdom of Imām Mūsā al-Kāẓim (ʿa)", "wafatofabutalibathefatherofimamalia": "Passing of Abū Ṭālib (ʿa), father of Imām ʿAlī (ʿa)", "merajthebeginningofthepropheticmissionbessaterasool": "Biʿthah and Miʿrāj of the Noble Prophet (ṣ)", "wiladatoftherdimamhusseina": "Birth of Imām Ḥusayn (ʿa)", "wiladatofhazratabbasa": "Birth of Ḥaḍrat ʿAbbās (ʿa)", "wiladatofthimamzainulabideena": "Birth of Imām ʿAlī Zaynul ʿĀbidīn (ʿa)", "wiladatofourpresentimamimamalmahdia": "Birth of Imām al-Mahdī (ʿaj)", "introductiontoramadhan": "Start of the month of Ramaḍān", "wafatofbibikhadijaa": "Passing of Lady Khadījah (ʿa)", "wiladatofndimamhassana": "Birth of Imām Ḥasan (ʿa)", "laylatulqadrshabezarbatimamalia": "Laylatul Qadr · night Imām ʿAlī (ʿa) was struck", "yawmezarbatimamalia": "Day Imām ʿAlī (ʿa) was struck", "laylatulqadrshabeshahadatimamalia": "Laylatul Qadr · night of Imām ʿAlī's martyrdom", "yaumeshahadatimamalia": "Martyrdom of Imām ʿAlī (ʿa)", "laylatulqadr": "Laylatul Qadr", "eidulfitr": "Eidul Fiṭr", "commemoratingyaumegham": "Yawm al-Gham: demolition of Jannatul Baqīʿ", "shahadatofthimamjafferassadiqa": "Martyrdom of Imām Jaʿfar aṣ-Ṣādiq (ʿa)", "wiladatofthimamaliarridhaa": "Birth of Imām ʿAlī ar-Riḍā (ʿa)", "shahadatofthimammuhammadtaqia": "Martyrdom of Imām Muḥammad at-Taqī al-Jawād (ʿa)", "shahadatofthimammuhammadbaqira": "Martyrdom of Imām Muḥammad al-Bāqir (ʿa)", "arafatdayshahadatofhazratmuslimbinaqil": "Day of ʿArafah · martyrdom of Ḥaḍrat Muslim ibn ʿAqīl", "eiduladha": "Eidul Aḍḥā", "wiladatofthimamaliannaqia": "Birth of Imām ʿAlī al-Hādī an-Naqī (ʿa)", "eideghadeer": "Eidul Ghadīr", "shahadatofthesonsofhazratmuslim": "Martyrdom of the sons of Ḥaḍrat Muslim ibn ʿAqīl", "eidemubahila": "Eidul Mubāhalah", "monthofmuharram": "Start of Muḥarram", "dayofashurashahadatofrdimamhusseina": "ʿĀshūrāʾ: martyrdom of Imām Ḥusayn (ʿa)", "shahadatofthimamzainulabideena": "Martyrdom of Imām ʿAlī Zaynul ʿĀbidīn (ʿa)", "thofimamhussaina": "30th day after ʿĀshūrāʾ", "shahadatofndimamhassana": "Martyrdom of Imām Ḥasan (ʿa)", "arbayeenthdayofimamhussainmartyrdomanniversary": "Arbaʿīn of Imām Ḥusayn (ʿa)", "wafatofthelastmessengerprophetmuhammadsaw": "Passing of the Noble Prophet (ṣ)", "shahadatofthimamaliarridhaa": "Martyrdom of Imām ʿAlī ar-Riḍā (ʿa)", "wafatofmasumahequma": "Passing of Lady Fāṭimah Maʿṣūmah (ʿaf)", "shahadatofthimamhasanalaskaria": "Martyrdom of Imām Ḥasan al-ʿAskarī (ʿa)", "eidezahra": "Eid az-Zahrāʾ", "wiladatofthelastmessengerofallahprophetmuhammadsawwiladatofthimamjafferassadiqa": "Birth of the Noble Prophet (ṣ) and Imām Jaʿfar aṣ-Ṣādiq (ʿa)", "wiladatofthimamhassanalaskaria": "Birth of Imām Ḥasan al-ʿAskarī (ʿa)", "wiladatofbibizainaba": "Birth of Sayyidah Zaynab (ʿa)"};
@@ -327,7 +340,7 @@ function calc(y,m,d,lat,lng){
   const h={fajr:ang(16,5,1),sunrise:ang(.833,6,1),dhuhr:mid(12),sunset:ang(.833,18,0),maghrib:ang(4,18,0)};
   if(isNaN(h.fajr))h.fajr=h.sunrise-(h.sunrise+24-h.sunset)*16/60;
   if(isNaN(h.maghrib))h.maghrib=h.sunset+(h.sunrise+24-h.sunset)*4/60;
-  const base=Date.UTC(y,m-1,d),o={};for(const k of['fajr','dhuhr','maghrib'])o[k]=new Date(base+(h[k]-lng/15)*36e5);return o;
+  const base=Date.UTC(y,m-1,d),o={};for(const k of['fajr','sunrise','dhuhr','sunset','maghrib'])o[k]=new Date(base+(h[k]-lng/15)*36e5);return o;
 }
 
 /* ---- dates and zones ---- */
@@ -340,11 +353,19 @@ function fmtT(d,tz){try{return new Intl.DateTimeFormat('en-US',{timeZone:tz,hour
 function hijri(d,tz){if(DATA&&DATA.hijri&&DATA.hijri.length){const ds=ymdStr(d,tz),n=dnum(ds);let st=null;for(const h of DATA.hijri){if(h[0]<=ds)st=h;else break}if(st){const k=n-dnum(st[0]);if(k<30)return{d:k+1,m:st[2],y:st[1],src:'j'}}}const x=new Date(d.getTime()+S.adj*864e5);try{const o={};for(const p of new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn',{timeZone:tz,day:'numeric',month:'numeric',year:'numeric'}).formatToParts(x))o[p.type]=p.value;return{d:parseInt(o.day),m:parseInt(o.month),y:parseInt(o.year)}}catch(e){return null}}
 const hstr=h=>h&&h.m?`${h.d} ${MONTHS[h.m-1]} ${h.y} AH`:'';
 
+const TK=['imsak','fajr','sunrise','dhuhr','sunset','maghrib','midnight'];
+/* a stored day is [imsak,fajr,dhuhr,maghrib] (older tables) or [imsak,fajr,sunrise,dhuhr,sunset,maghrib,midnight?] in minutes */
+const rowKeys=r=>r.length>=6?TK:['imsak','fajr','dhuhr','maghrib'];
 function dayTimes(y,m,d,L){
-  const z=(r)=>({imsak:zoned(y,m,d,r[0],L.tz),fajr:zoned(y,m,d,r[1],L.tz),dhuhr:zoned(y,m,d,r[2],L.tz),maghrib:zoned(y,m,d,r[3],L.tz)});
+  const t=dayTimes0(y,m,d,L);
+  if(!t.sunrise||!t.sunset){const c=calc(y,m,d,L.lat,L.lng);t.sunrise=t.sunrise||c.sunrise;t.sunset=t.sunset||c.sunset}
+  if(!t.midnight)t.midnight=new Date((t.sunset.getTime()+t.fajr.getTime()+864e5)/2);
+  return t;
+}
+function dayTimes0(y,m,d,L){
+  const z=(r)=>{const o={};rowKeys(r).forEach((k,i)=>{if(r[i]!=null)o[k]=zoned(y,m,d,r[i],L.tz)});return o};
   if(L.table){
-    const p=TABLES[L.table]&&TABLES[L.table][y]&&TABLES[L.table][y][m+'-'+d];
-    if(p)return Object.assign(z(p),{src:'pasted'});
+    if(L.table==='custom'){const p=TABLES.custom&&TABLES.custom[y]&&TABLES.custom[y][m+'-'+d];if(p)return Object.assign(z(p),{src:'pasted'});const t=dayTimes0(y,m,d,Object.assign({},L,{table:'bramptonnw'}));t.src='custommissing';return t}
     const lt2=DATA&&DATA.locs&&DATA.locs[L.table]?DATA.locs[L.table]:(L.table==='bramptonnw'&&DATA&&DATA.times)||null;
     const q=lt2&&lt2[y]&&lt2[y][m+'-'+d];
     if(q)return Object.assign(z(q),{src:'auto'});
@@ -353,7 +374,7 @@ function dayTimes(y,m,d,L){
       t.imsak=new Date(t.fajr-3e5);t.src=y===2026?'built':'approx';return t;
     }
   }
-  if(L.table){const t=dayTimes(y,m,d,Object.assign({},L,{table:'bramptonnw'}));t.src='nearby';return t}
+  if(L.table){const t=dayTimes0(y,m,d,Object.assign({},L,{table:'bramptonnw'}));t.src='nearby';return t}
   const t=calc(y,m,d,L.lat,L.lng);t.imsak=new Date(t.fajr-3e5);t.src='calc';return t;
 }
 
@@ -418,8 +439,9 @@ function recompute(now){
   renderList(now);renderOcc(L);applyTheme();renderTT();
 }
 function renderList(now){
-  const L=loc();let nxt=ROWS.map(r=>r[0]).find(k=>T[k]>now);
-  $('#list').innerHTML=ROWS.map(([k,n])=>`<li class="${k===nxt?'on ':''}${T[k]<=now?'past':''}"><span class="nm">${n}</span><span class="tm">${fmtT(T[k],L.tz)}</span>${S.az[k]?'<svg class="bell" viewBox="0 0 24 24" aria-label="Alert on"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.4-2h-4.8a2.5 2.5 0 0 0 2.4 2Zm7-6V11a7 7 0 0 0-5.5-6.8V3.5a1.5 1.5 0 0 0-3 0v.7A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg>':'<span></span>'}</li>`).join('');
+  const L=loc(),SR=ALLROWS.filter(r=>S.show.includes(r[0])&&T[r[0]]);let nxt=SR.map(r=>r[0]).find(k=>T[k]>now);
+  $('#list').classList.toggle('many',SR.length>5);
+  $('#list').innerHTML=SR.map(([k,n])=>`<li class="${k===nxt?'on ':''}${T[k]<=now?'past':''}"><span class="nm">${n}</span><span class="tm">${fmtT(T[k],L.tz)}</span>${S.az[k]?'<svg class="bell" viewBox="0 0 24 24" aria-label="Alert on"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.4-2h-4.8a2.5 2.5 0 0 0 2.4 2Zm7-6V11a7 7 0 0 0-5.5-6.8V3.5a1.5 1.5 0 0 0-3 0v.7A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg>':'<span></span>'}</li>`).join('');
 }
 function inDays(n){
   const pl=(v,w)=>v+' '+w+(v===1?'':'s');let mo=0,wk,d=n;
@@ -542,33 +564,33 @@ function parseTable(txt){
     let m=line.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2})\b(?!:)/i),mo,dd;
     if(m){mo=MO.indexOf(m[1].toLowerCase())+1;dd=+m[2]}else{m=line.match(/\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/i);if(!m)continue;mo=MO.indexOf(m[2].toLowerCase())+1;dd=+m[1]}
     const t=[...line.slice(line.indexOf(m[0])+m[0].length).matchAll(/\b(\d{1,2}):(\d{2})\b/g)].map(x=>[+x[1],+x[2]]);
-    const idx=t.length>=6?[0,1,3,5]:t.length===4?[0,1,2,3]:null;if(!idx)continue;
-    const v=idx.map((j,k)=>{let[h,mi]=t[j];if(k===2&&h<11)h+=12;if(k===3&&h<12)h+=12;return h*60+mi});
+    const ks=t.length>=6?TK.slice(0,Math.min(7,t.length)):t.length===4?['imsak','fajr','dhuhr','maghrib']:null;if(!ks)continue;
+    const v=ks.map((k,j)=>{let[h,mi]=t[j];if(k==='dhuhr'&&h<11)h+=12;if((k==='sunset'||k==='maghrib')&&h<12)h+=12;if(k==='midnight')h=h===12?24:h<6?h+24:h<12?h+12:h;return h*60+mi});
     out[mo+'-'+dd]=v;n++;
   }
   return{out,n};
 }
 const AUTO=/github\.io$/.test(location.hostname);
+const updUS=()=>{if(!DATA||!DATA.updated)return'';const d=new Date(DATA.updated);if(isNaN(d))return'';return d.toLocaleString('en-US',{month:'long'})+' '+d.getDate()+' '+d.getFullYear()};
 const upd=()=>{if(!DATA||!DATA.updated)return'';try{return new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'long',year:'numeric'}).format(new Date(DATA.updated))}catch(e){return''}};
 function renderTT(){
-  const L=loc(),yr=+ymd(new Date(),L.tz)[0];$('#ttBox').hidden=!L.table;
-  const hj=DATA&&DATA.hijri&&DATA.hijri.length;
-  const src=T?T.src:'';
-  $('#locNote').textContent=src==='nearby'?(AUTO?`${L.name}'s own timetable hasn't been fetched from time.masumeen.org yet, so Brampton NW's times are shown for now (usually within 1–3 minutes). It will switch over after the next daily update.`:`${L.name}'s own timetable loads from time.masumeen.org on your GitHub website. Here, Brampton NW's times are shown instead (usually within 1–3 minutes).`):src==='auto'?`Timings for ${L.name} from time.masumeen.org.`:'';
-  $('#hsrc').textContent=hj?(AUTO?`Hijrī dates and occasions come from jaffari.org and update automatically${upd()?' (last update '+upd()+')':''}. Months ahead use Jaffari's provisional dates until each moon sighting.`:`Hijrī dates and occasions were copied from jaffari.org${upd()?' on '+upd():''}. The GitHub website version keeps them up to date automatically.`):'Hijrī dates follow the Umm al-Qurā calendar. On the website version they update automatically from jaffari.org.';
+  const L=loc(),yr=+ymd(new Date(),L.tz)[0];
+  const hj=DATA&&DATA.hijri&&DATA.hijri.length,src=T?T.src:'',cu=TABLES.custom||{};
   $('#onote').textContent=hj?('Dates and occasions come from jaffari.org. Months ahead are provisional until each month\'s moon sighting'+(AUTO?', and update automatically.':'.')):'Dates follow the Umm al-Qurā calendar. Moon sighting can shift them by a day or two. Set an adjustment in Settings to match your community.';
-  const tb=TABLES[L.table]||{},lt=L.table&&DATA&&((DATA.locs&&DATA.locs[L.table])||(L.table==='bramptonnw'&&DATA.times));
-  if(L.table){$('#ttName').textContent=L.name;$('#ttLink').href='https://time.masumeen.org/?l='+L.table+'&v=365'}
-  $('#ttState').textContent=tb[yr]?`Using the ${yr} table you added for ${L.name}.`:(lt&&lt[yr])?(AUTO?`Prayer times for ${L.name} update automatically from time.masumeen.org${upd()?' (last update '+upd()+')':''}. You only need to paste a table if that ever stops working.`:`Using prayer times for ${L.name} copied from time.masumeen.org${upd()?' on '+upd():''}.`):(L.table==='bramptonnw'&&yr===2026)?'Using the 2026 table built into the app.':`No ${yr} table for ${L.name} yet, so Brampton NW's times are being used. The daily update adds it automatically, or you can paste it below.`;
-  $('#ttYears').innerHTML=Object.keys(tb).map(y=>`<div class="rec"><span>${esc(y)} table you added · ${Object.keys(tb[y]).length} days</span><button class="btn" data-ty="${esc(y)}">${ic('trash')}Remove</button></div>`).join('');
+  $('#ttState').textContent=src==='pasted'?'Using your custom timetable.':src==='custommissing'?`Your custom timetable has no ${yr} times yet, so Brampton NW's times are shown. Add them under Custom timetable below.`:src==='auto'?(updUS()?`Last updated ${updUS()}`:'Up to date'):src==='built'?'Using the 2026 Brampton NW timetable built into the app.':src==='approx'?`Using last year's Brampton NW times until the ${yr} table loads.`:src==='nearby'?`${L.name}'s timetable hasn't loaded yet, so Brampton NW's times are shown (usually within 1–3 minutes).`:'Calculated with the Jaʿfarī method.';
+  $('#locSub').textContent=L.name;
+  const ys=Object.keys(cu).sort();
+  $('#ttSub').textContent=ys.length?`Saved: ${ys.map(y=>y+' ('+Object.keys(cu[y]).length+' days)').join(', ')}`:'Paste your own prayer times';
+  $('#ttYears').innerHTML=ys.map(y=>`<div class="rec"><span>${esc(y)} custom table · ${Object.keys(cu[y]).length} days</span><button class="btn" data-ty="${esc(y)}">${ic('trash')}Remove</button></div>`).join('');
 }
 $('#ttSave').onclick=()=>{const y=+$('#ttYear').value,{out,n}=parseTable($('#ttText').value);
   if(!y||y<2020||y>2100){$('#ttMsg').textContent='Enter the year the table is for.';return}
-  if(n<28){$('#ttMsg').textContent=`Only ${n} days could be read. Copy the whole table from the year view and try again.`;return}
-  const L0=loc();TABLES[L0.table]=TABLES[L0.table]||{};TABLES[L0.table][y]=Object.assign(TABLES[L0.table][y]||{},out);store.set('tables2',TABLES);const L=loc(),k='12-6',p=out['1-1'];
-  $('#ttMsg').textContent=`Saved ${n} days for ${y}.`+(p?` 1 January: Imsāk ${Math.floor(p[0]/60)}:${String(p[0]%60).padStart(2,'0')}, Fajr ${Math.floor(p[1]/60)}:${String(p[1]%60).padStart(2,'0')}, Ẓuhr ${Math.floor(p[2]/60)}:${String(p[2]%60).padStart(2,'0')}, Maghrib ${Math.floor(p[3]/60)}:${String(p[3]%60).padStart(2,'0')}. Please compare with the site.`:'');
-  $('#ttText').value='';recompute(new Date());tick()};
-$('#ttYears').addEventListener('click',e=>{const y=(e.target.closest('button')||{}).dataset?.ty;if(y){const L0=loc();if(TABLES[L0.table])delete TABLES[L0.table][y];store.set('tables2',TABLES);recompute(new Date());tick()}});
+  if(n<28){$('#ttMsg').textContent=`Only ${n} days could be read. Paste the whole table and try again.`;return}
+  TABLES.custom=TABLES.custom||{};TABLES.custom[y]=Object.assign(TABLES.custom[y]||{},out);store.set('tables2',TABLES);S.city='Custom timetable';save();fillS();const L=loc(),k='12-6',p=out['1-1'];
+  const hm=v=>v==null?'':Math.floor(v/60%24)+':'+String(v%60).padStart(2,'0'),ks=p?rowKeys(p):[];
+  $('#ttMsg').textContent=`Saved ${n} days for ${y}.`+(p?' 1 January: '+ks.map((k,i)=>(ALLROWS.find(r=>r[0]===k)[1])+' '+hm(p[i])).join(', ')+'. Please check these match your timetable.':'');
+  $('#ttText').value='';recompute(new Date());tick();renderTT()};
+$('#ttYears').addEventListener('click',e=>{const y=(e.target.closest('button')||{}).dataset?.ty;if(y){if(TABLES.custom)delete TABLES.custom[y];store.set('tables2',TABLES);recompute(new Date());tick();renderTT()}});
 
 /* ---- gallery ---- */
 const SCN={karbala:'Shrines of Karbalāʾ',madinah:'Green dome of Madīnah',mashhad:'Golden dome of Mashhad',kaabah:'The Kaʿbah in Ḥajj season',lanterns:'Lanterns and crescent',skyline:'Domes and minarets'};
@@ -582,9 +604,10 @@ $('#gal').addEventListener('click',e=>{const b=e.target.closest('[data-gm]');if(
 $('#prevX').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);recompute(new Date());tick()};
 
 /* ---- settings ---- */
-$('#sCity').innerHTML='<optgroup label="Timings from time.masumeen.org">'+MASUMEEN.map(c=>`<option>${c[0]}</option>`).join('')+'</optgroup><optgroup label="Calculated (Jaʿfarī method)">'+CITIES.slice(MASUMEEN.length).map(c=>`<option>${c[0]}</option>`).join('')+'<option value="custom">Custom location…</option></optgroup>';
+$('#sCity').innerHTML='<optgroup label="Your own times"><option>Custom timetable</option></optgroup><optgroup label="Timings from time.masumeen.org">'+MASUMEEN.map(c=>`<option>${c[0]}</option>`).join('')+'</optgroup><optgroup label="Calculated (Jaʿfarī method)">'+CITIES.slice(MASUMEEN.length+1).map(c=>`<option>${c[0]}</option>`).join('')+'<option value="custom">Custom location…</option></optgroup>';
 $('#sTheme').innerHTML='<option value="month">Change with the month</option>'+Object.entries(THEMES).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');
 $('#pMonth').innerHTML='<option value="0">Every month (when none is set)</option>'+MONTHS.map((n,i)=>`<option value="${i+1}">${n}</option>`).join('');
+$('#sShow').innerHTML=ALLROWS.map(([k,n])=>`<label><input type="checkbox" data-show="${k}"> ${n}</label>`).join('');
 $('#sAz').innerHTML=ROWS.map(([k,n])=>`<label class="chk"><input type="checkbox" data-az="${k}"> ${k==='imsak'?'Imsāk reminder (chime)':n}</label>`).join('');
 function fillS(){
   $('#sCity').value=CITIES.some(c=>c[0]===S.city)?S.city:'custom';$('#custom').hidden=$('#sCity').value!=='custom';
@@ -592,6 +615,7 @@ function fillS(){
   $('#sMode').value=S.mode;$('#sTheme').value=S.theme;$('#sBg').value=S.bgm;$('#pMonth').value=S._m||1;
   const L=loc(),[y,mo]=ymd(new Date(),L.tz);$('#ttYear').value=mo===12?y+1:y;
   $$('[data-az]').forEach(c=>c.checked=!!S.az[c.dataset.az]);
+  $$('[data-show]').forEach(c=>c.checked=S.show.includes(c.dataset.show));
 }
 function applyS(){
   const c=$('#sCity').value;S.city=c;$('#custom').hidden=c!=='custom';
@@ -599,6 +623,7 @@ function applyS(){
   const tz=$('#sTz').value.trim();try{new Intl.DateTimeFormat('en',{timeZone:tz});S.tz=tz}catch(e){if(tz)toast('That time zone was not recognised. Try a name like America/Toronto.')}
   S.fmt=$('#sFmt').value;S.sleep=+$('#sSleep').value;S.adj=+$('#sAdj').value;S.snd=$('#sSnd').value;S.mode=$('#sMode').value;S.theme=$('#sTheme').value;S.bgm=$('#sBg').value;
   $$('[data-az]').forEach(x=>S.az[x.dataset.az]=x.checked);
+  const sh=[...$$('[data-show]')].filter(x=>x.checked).map(x=>x.dataset.show);if(sh.length)S.show=sh;else $$('[data-show]').forEach(c=>c.checked=S.show.includes(c.dataset.show));
   save();recompute(new Date());tick();
 }
 $$('#settings select:not(#pMonth),#settings input:not([type=file]):not(#ttYear),#azBox select,#azBox input').forEach(el=>el.addEventListener('change',applyS));

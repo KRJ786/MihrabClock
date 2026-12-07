@@ -110,6 +110,7 @@ fieldset.sx{padding:12px 0}.sx>.dd>summary{min-height:52px;display:flex;flex-dir
   <nav class="nav">
     <button data-open="schedule"><i data-i="schedule"></i>Schedule</button>
     <button data-open="occasions"><i data-i="moon"></i>Occasions</button>
+    <button id="camBtn" hidden><i data-i="camera"></i>Camera</button>
     <button data-open="settings"><i data-i="sliders"></i>Settings</button>
     <button id="fs"><i data-i="expand"></i>Full screen</button>
   </nav>
@@ -127,7 +128,7 @@ fieldset.sx{padding:12px 0}.sx>.dd>summary{min-height:52px;display:flex;flex-dir
 fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:16px 0 18px}
 legend{font-weight:600;font-size:18px;padding:0 0 8px}
 label.f{display:block;margin:10px 0 4px;font-size:15px;color:var(--mute)}
-select,input[type=number],input[type=text],input[type=time],textarea{width:100%;min-height:46px;padding:8px 12px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+select,input[type=number],input[type=text],input[type=password],input[type=time],textarea{width:100%;min-height:46px;padding:8px 12px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
 textarea{min-height:110px;font-size:14px;resize:vertical}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
@@ -243,6 +244,17 @@ a{color:var(--tile)}
       <div id="ttYears"></div>
     </details></div>
   </details></fieldset>
+  <fieldset class="sx" id="camSec" hidden><details class="dd"><summary><span class="ddh"><i data-i="camera"></i><span>Camera</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted" id="camSub">Live view of your Reolink camera</span></summary>
+    <p class="muted">The live view works when this tablet is on the same Wi‑Fi as the camera. In the Reolink app, turn on RTSP for the camera first: open the camera's settings, then Network (or Advanced) → Server or Port settings → RTSP. The camera's address (for example 192.168.1.50) is shown on its Network or Device info page.</p>
+    <div class="g2">
+      <div><label class="f" for="cIp">Camera address</label><input type="text" id="cIp" placeholder="192.168.1.50" inputmode="decimal" autocomplete="off"></div>
+      <div><label class="f" for="cQ">Picture</label><select id="cQ"><option value="sub">Smooth (recommended)</option><option value="main">Sharpest</option></select></div>
+      <div><label class="f" for="cUser">Camera username</label><input type="text" id="cUser" placeholder="admin" autocomplete="off"></div>
+      <div><label class="f" for="cPass">Camera password</label><input type="password" id="cPass" autocomplete="new-password"></div>
+    </div>
+    <div class="btns"><button class="btn pri" id="cSave"><i data-i="check"></i>Save camera</button><button class="btn" id="cOpen"><i data-i="camera"></i>Open camera</button><button class="btn" id="cReo">Open Reolink app</button></div>
+    <div class="msg" id="cMsg"></div>
+  </details></fieldset>
   <fieldset class="sx"><details class="dd"><summary><span class="ddh"><i data-i="monitor"></i><span>Display</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted">Clock format, screen, weather and Hijrī date</span></summary>
 
     <div class="g2">
@@ -285,9 +297,9 @@ body.adhan .bg::after{opacity:.35}
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
-const APP_VERSION='1.14',APP_UPDATED='7 December 2026';
+const APP_VERSION='1.15',APP_UPDATED='7 December 2026';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const I={schedule:'M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5M16 2v4M8 2v4M3 10h5M17.5 17.5 16 16.3V14M22 16a6 6 0 1 1-12 0 6 6 0 0 1 12 0z',moon:'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9zM19 2v4M21 4h-4',sliders:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',expand:'M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3',bell:'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',clock:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',music:'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',palette:'M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.5 3.3A1.7 1.7 0 0 1 12 22zM7.5 10.5h.01M12 7.5h.01M16.5 10.5h.01',pin:'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',table:'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18',monitor:'M2 3h20v14H2zM8 21h8M12 17v4',image:'M3 3h18v18H3zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21',play:'M7 4l13 8-13 8z',stop:'M6 6h12v12H6z',trash:'M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2',plus:'M12 5v14M5 12h14',check:'M20 6 9 17l-5-5',chev:'M6 9l6 6 6-6',rewind:'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',pause:'M6 4h4v16H6zM14 4h4v16h-4z',x:'M18 6 6 18M6 6l12 12'};
+const I={schedule:'M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5M16 2v4M8 2v4M3 10h5M17.5 17.5 16 16.3V14M22 16a6 6 0 1 1-12 0 6 6 0 0 1 12 0z',moon:'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9zM19 2v4M21 4h-4',sliders:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',camera:'M16 10l5.2-3.5a.5.5 0 0 1 .8.4v10.2a.5.5 0 0 1-.8.4L16 14M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z',expand:'M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3',bell:'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',clock:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',music:'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',palette:'M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.5 3.3A1.7 1.7 0 0 1 12 22zM7.5 10.5h.01M12 7.5h.01M16.5 10.5h.01',pin:'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',table:'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18',monitor:'M2 3h20v14H2zM8 21h8M12 17v4',image:'M3 3h18v18H3zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21',play:'M7 4l13 8-13 8z',stop:'M6 6h12v12H6z',trash:'M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2',plus:'M12 5v14M5 12h14',check:'M20 6 9 17l-5-5',chev:'M6 9l6 6 6-6',rewind:'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',pause:'M6 4h4v16H6zM14 4h4v16h-4z',x:'M18 6 6 18M6 6l12 12'};
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
 $$('i[data-i]').forEach(e=>e.outerHTML=ic(e.dataset.i));
 /* Brampton NW 2026 from time.masumeen.org: [fajr, dhuhr, maghrib] in minutes after midnight, standard time (EST). Imsāk = Fajr − 5. */
@@ -656,10 +668,25 @@ function applyS(){
   const sh=[...$$('[data-show]')].filter(x=>x.checked).map(x=>x.dataset.show);if(sh.length)S.show=sh;else $$('[data-show]').forEach(c=>c.checked=S.show.includes(c.dataset.show));
   save();recompute(new Date());tick();
 }
-$$('#settings select:not(#pMonth),#settings input:not([type=file]):not(#ttYear),#azBox select,#azBox input').forEach(el=>el.addEventListener('change',applyS));
+$$('#settings select:not(#pMonth):not(#cQ),#settings input:not([type=file]):not(#ttYear):not(#camSec input),#azBox select,#azBox input').forEach(el=>el.addEventListener('change',applyS));
 $('#pFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const m=+$('#pMonth').value;try{await iput('bg-'+m,f);S.bgm='photo';$('#sBg').value='photo';save();bgKey='';applyTheme();$('#pMsg').textContent=`Photo saved for ${m?MONTHS[m-1]:'every month'}.`}catch(err){$('#pMsg').textContent='This browser could not save the photo.'}e.target.value=''});
 $('#pDel').onclick=async()=>{const m=+$('#pMonth').value;await idel('bg-'+m);bgKey='';applyTheme();$('#pMsg').textContent=`Photo removed for ${m?MONTHS[m-1]:'every month'}.`};
 
+/* ---- inside the Android app ---- */
+const APP=window.MihrabApp||null;
+window.mihrabBack=()=>{if(document.querySelector('.sheet.open'))closeP()};
+if(APP){
+  let info={};try{info=JSON.parse(APP.info())}catch(e){}
+  $('#camBtn').hidden=false;$('#camSec').hidden=false;$('#fs').hidden=true;
+  $('#camBtn').onclick=()=>APP.openCamera();$('#cOpen').onclick=()=>APP.openCamera();$('#cReo').onclick=()=>APP.openReolink();
+  const fillCam=()=>{let c={};try{c=JSON.parse(APP.getCamera())}catch(e){}$('#cIp').value=c.ip||'';$('#cUser').value=c.user||'admin';$('#cQ').value=c.quality||'sub';$('#cPass').value='';$('#cPass').placeholder=c.hasPass?'Saved (type to change)':'';$('#camSub').textContent=c.ip?'Camera at '+c.ip:'Not set up yet'};
+  fillCam();
+  $('#cSave').onclick=()=>{const ip=$('#cIp').value.trim();if(ip&&!/^[\w.-]+$/.test(ip)){$('#cMsg').textContent='Enter just the address, like 192.168.1.50.';return}
+    APP.setCamera(JSON.stringify({ip,user:$('#cUser').value.trim()||'admin',pass:$('#cPass').value,quality:$('#cQ').value,port:554}));fillCam();$('#cMsg').textContent='Saved. Tap Open camera to check it.'};
+  new MutationObserver(()=>{try{APP.dim(sleepEl.classList.contains('on'))}catch(e){}}).observe(sleepEl,{attributes:true,attributeFilter:['class']});
+  unlock();
+  $('#ver').textContent=`Mihrab Home Clock · version ${APP_VERSION} · updated ${APP_UPDATED} · app ${info.version||''}`;
+}else
 $('#ver').textContent=`Mihrab Home Clock · version ${APP_VERSION} · updated ${APP_UPDATED}`;
 recompute(new Date());fillS();renderSched();fillS();tick();
 addEventListener('hashchange',()=>{recompute(new Date());tick()});

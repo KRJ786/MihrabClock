@@ -196,7 +196,16 @@ jobs:
           import android.view.View;
           import android.view.WindowManager;
           import android.webkit.JavascriptInterface;
+          import android.webkit.ConsoleMessage;
+          import android.webkit.RenderProcessGoneDetail;
           import android.webkit.ValueCallback;
+          import android.webkit.WebResourceResponse;
+          import android.content.pm.PackageInfo;
+          import android.graphics.Color;
+          import android.view.Gravity;
+          import android.view.ViewGroup;
+          import android.widget.FrameLayout;
+          import android.widget.TextView;
           import android.webkit.WebChromeClient;
           import android.webkit.WebResourceError;
           import android.webkit.WebResourceRequest;
@@ -215,16 +224,63 @@ jobs:
               private static final int PICK_FILES = 7;
 
               private WebView web;
+              private TextView note;
               private ValueCallback<Uri[]> fileCallback;
               private final Handler handler = new Handler(Looper.getMainLooper());
+              private boolean ready = false;
+              private final StringBuilder problems = new StringBuilder();
+              /** If the clock hasn't reported in after 20 s, show what went wrong instead of a black screen. */
+              private final Runnable checkReady = () -> {
+                  if (ready) return;
+                  note.setText("The clock didn't start.\n\n"
+                          + "Android System WebView version: " + webViewVersion() + "\n"
+                          + "Address: " + HOME + "\n\n"
+                          + (problems.length() > 0 ? "What went wrong:\n" + problems : "No error was reported.")
+                          + "\n\nTap here to try again.");
+                  note.setVisibility(View.VISIBLE);
+              };
+
+              private void problem(String p) {
+                  if (problems.length() < 1500) problems.append("• ").append(p).append("\n");
+              }
+
+              private String webViewVersion() {
+                  try {
+                      PackageInfo pi = WebView.getCurrentWebViewPackage();
+                      return pi == null ? "unknown" : pi.packageName + " " + pi.versionName;
+                  } catch (Throwable t) {
+                      return "unknown";
+                  }
+              }
+
+              private void load() {
+                  ready = false;
+                  problems.setLength(0);
+                  note.setText("Loading the clock…");
+                  note.setVisibility(View.VISIBLE);
+                  handler.removeCallbacks(checkReady);
+                  handler.postDelayed(checkReady, 20000);
+                  web.loadUrl(HOME);
+              }
 
               @Override
               protected void onCreate(Bundle saved) {
                   super.onCreate(saved);
                   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                  FrameLayout root = new FrameLayout(this);
                   web = new WebView(this);
-                  web.setBackgroundColor(0xFF000000);
-                  setContentView(web);
+                  web.setBackgroundColor(0xFF0B2A33);
+                  root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                  note = new TextView(this);
+                  note.setTextColor(Color.WHITE);
+                  note.setTextSize(18);
+                  note.setGravity(Gravity.CENTER);
+                  note.setPadding(60, 60, 60, 60);
+                  note.setBackgroundColor(0xFF0B2A33);
+                  note.setOnClickListener(v -> load());
+                  root.addView(note, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                  setContentView(root);
+                  WebView.setWebContentsDebuggingEnabled(true);
 
                   WebSettings s = web.getSettings();
                   s.setJavaScriptEnabled(true);
@@ -246,17 +302,37 @@ jobs:
                       }
 
                       @Override
+                      public void onReceivedHttpError(WebView view, WebResourceRequest req, WebResourceResponse resp) {
+                          problem("HTTP " + resp.getStatusCode() + " for " + req.getUrl());
+                      }
+
+                      @Override
+                      public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                          problem("The page's display process stopped; reloading.");
+                          recreate();
+                          return true;
+                      }
+
+                      @Override
                       public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
                           if (!req.isForMainFrame()) return;
+                          problem("Couldn't load the page: " + err.getDescription());
                           // offline or the site is unreachable: use the saved copy, and try again shortly
                           view.getSettings().setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK);
                           handler.postDelayed(() -> {
                               view.getSettings().setCacheMode(online() ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK);
-                              view.loadUrl(HOME);
+                              load();
                           }, 30000);
                       }
                   });
                   web.setWebChromeClient(new WebChromeClient() {
+                      @Override
+                      public boolean onConsoleMessage(ConsoleMessage m) {
+                          if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR)
+                              problem(m.message() + " (line " + m.lineNumber() + ")");
+                          return super.onConsoleMessage(m);
+                      }
+
                       @Override
                       public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb, FileChooserParams params) {
                           if (fileCallback != null) fileCallback.onReceiveValue(null);
@@ -271,8 +347,7 @@ jobs:
                       }
                   });
 
-                  if (saved != null) web.restoreState(saved);
-                  else web.loadUrl(HOME);
+                  load();
               }
 
               private boolean online() {
@@ -347,6 +422,16 @@ jobs:
                       } catch (Exception e) {
                           return "{}";
                       }
+                  }
+
+                  /** The clock calls this once it has started properly. */
+                  @JavascriptInterface
+                  public void ready() {
+                      runOnUiThread(() -> {
+                          ready = true;
+                          handler.removeCallbacks(checkReady);
+                          note.setVisibility(View.GONE);
+                      });
                   }
 
                   @JavascriptInterface

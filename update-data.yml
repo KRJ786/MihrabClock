@@ -1,0 +1,178 @@
+name: Update clock data
+
+# Refreshes data.json every day from jaffari.org (Hijri dates and occasions)
+# and time.masumeen.org (Brampton NW prayer times).
+on:
+  schedule:
+    - cron: '23 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the websites and update data.json
+        run: |
+          cat > /tmp/update_data.py <<'PY'
+          #!/usr/bin/env python3
+          """Mihrab Home Clock: refresh data.json from jaffari.org (Hijri dates, occasions)
+          and time.masumeen.org (Brampton NW prayer times). Standard library only."""
+          import json, re, html, datetime, urllib.request, os, sys
+
+          UA = {'User-Agent': 'Mozilla/5.0 (MihrabHomeClock data updater; personal use)'}
+          OUT = os.environ.get('DATA_FILE', 'data.json')
+          MONTHS_AHEAD = 13
+          HM = {'muharram': 1, 'safar': 2, 'rabi al awwal': 3, 'rabi al thaani': 4, 'rabi al thani': 4,
+                'jamaada al ula': 5, 'jumada al ula': 5, 'jamaada al thani': 6, 'jumada al thani': 6,
+                'rajab': 7, 'shabaan': 8, 'shaban': 8, 'ramadan': 9, 'ramadhan': 9, 'shawwal': 10,
+                'dhu al qadah': 11, 'dhul qadah': 11, 'dhu al hijjah': 12, 'dhul hijjah': 12}
+          GM = {m: i + 1 for i, m in enumerate(['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'])}
+
+
+          def get(url):
+              req = urllib.request.Request(url, headers=UA)
+              with urllib.request.urlopen(req, timeout=60) as r:
+                  return r.read().decode('utf-8', 'replace')
+
+
+          def hijri_year(datestr, month):
+              """Hijri year for a month that starts on datestr (month = 1..12)."""
+              d = datetime.date.fromisoformat(datestr)
+              days = (d - datetime.date(622, 7, 16)).days          # 1 Muharram 1 AH (approx.)
+              k = round(days / 29.530589)                          # months since epoch
+              while (k % 12) + 1 != month:                         # snap to the named month
+                  k += 1 if ((month - 1 - k % 12) % 12) <= 6 else -1
+              return k // 12 + 1
+
+
+          DAY_RE = re.compile(
+              r'datetime="(\d{4}-\d{2}-\d{2})"\s*>\s*\d+\s*<span class="islamic-day-month">(?:<a[^>]*>)?'
+              r'<span(?: class="([^"]*)")? title="([^"]*)">([^<]*)</span>')
+
+
+          def parse_jaffari(page):
+              """Return {date: (hijri_label, class, title)} for one month page."""
+              out = {}
+              for d, cls, title, label in DAY_RE.findall(page):
+                  out.setdefault(d, (html.unescape(label).strip(), cls.strip(), html.unescape(title).strip()))
+              return out
+
+
+          def jaffari():
+              today = datetime.date.today()
+              days = {}
+              for i in range(-1, MONTHS_AHEAD):
+                  y, m = divmod(today.month - 1 + i, 12)
+                  ym = f'{today.year + y}-{m + 1:02d}'
+                  try:
+                      days.update(parse_jaffari(get(f'https://jaffari.org/calendar/month/{ym}/')))
+                  except Exception as e:
+                      print('jaffari', ym, 'failed:', e, file=sys.stderr)
+              starts, events = [], []
+              for d in sorted(days):
+                  label, cls, title = days[d]
+                  mm = re.match(r'([A-Za-z ]+?)\s+1$', label)
+                  if mm and mm.group(1).lower() in HM:
+                      hm = HM[mm.group(1).lower()]
+                      starts.append([d, hijri_year(d, hm), hm])
+                  if title:
+                      events.append([d, cls, title])
+              return starts, events
+
+
+          ROW_RE = re.compile(r'<td[^>]*>\s*([A-Z][a-z]{2})\s+(\d{1,2})\s*</td>((?:\s*<td[^>]*>[^<]*</td>){4,8})')
+
+
+          def to_min(t, kind):
+              h, m = map(int, t.split(':'))
+              if kind == 2 and h < 11: h += 12          # Dhuhr: 1:15 -> 13:15
+              if kind == 3 and h < 12: h += 12          # Maghrib is always evening
+              return h * 60 + m
+
+
+          def parse_rows(page, year_for):
+              out = {}
+              for mon, day, cells in ROW_RE.findall(page):
+                  t = re.findall(r'>\s*(\d{1,2}:\d{2})\s*<', cells)
+                  if len(t) < 6: continue
+                  idx = [0, 1, 3, 5] if len(t) >= 6 else [0, 1, 2, 3]
+                  mo = GM[mon.lower()]
+                  y = year_for(mo)
+                  out.setdefault(str(y), {})[f'{mo}-{int(day)}'] = [to_min(t[j], k) for k, j in enumerate(idx)]
+              return out
+
+
+          def masumeen():
+              times = {}
+              try:
+                  page = get('https://time.masumeen.org/?l=bramptonnw&v=365')
+                  yr = int(re.search(r'Full year timings for (\d{4})', page).group(1))
+                  for y, v in parse_rows(page, lambda mo: yr).items():
+                      times.setdefault(y, {}).update(v)
+              except Exception as e:
+                  print('masumeen year view failed:', e, file=sys.stderr)
+              try:  # 30-day view reaches into next year before the new year table exists
+                  page = get('https://time.masumeen.org/?l=bramptonnw&v=30')
+                  today = datetime.date.today()
+                  st = {'y': today.year, 'prev': None}
+                  def year_for(mo):
+                      if st['prev'] is not None and mo < st['prev']: st['y'] += 1
+                      st['prev'] = mo
+                      return st['y']
+                  for y, v in parse_rows(page, year_for).items():
+                      for k, val in v.items():
+                          times.setdefault(y, {}).setdefault(k, val)   # year table wins
+              except Exception as e:
+                  print('masumeen 30-day view failed:', e, file=sys.stderr)
+              return times
+
+
+          def main():
+              try:
+                  old = json.load(open(OUT, encoding='utf-8'))
+              except Exception:
+                  old = {}
+              starts, events = jaffari()
+              times = masumeen()
+              data = dict(old)
+              if starts:
+                  lo = starts[0][0]
+                  data['hijri'] = sorted([s for s in old.get('hijri', []) if s[0] < lo] + starts)
+              if events:
+                  lo = min(e[0] for e in events) if events else '9999'
+                  data['events'] = sorted([e for e in old.get('events', []) if e[0] < lo] + events)
+              merged = old.get('times', {})
+              for y, v in times.items():
+                  merged.setdefault(y, {}).update(v)
+              data['times'] = merged
+              if data != old:
+                  data['updated'] = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%MZ')
+                  with open(OUT, 'w', encoding='utf-8') as f:
+                      json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
+                  print('data.json updated:', len(data.get('hijri', [])), 'month starts,',
+                        len(data.get('events', [])), 'occasions,', {y: len(v) for y, v in merged.items()}, 'days of times')
+              else:
+                  print('no changes')
+              if not starts and not times:
+                  sys.exit('Could not read either website. Check the log above.')
+
+
+          if __name__ == '__main__':
+              main()
+          PY
+          python3 /tmp/update_data.py
+      - name: Save changes
+        run: |
+          if [ -n "$(git status --porcelain data.json)" ]; then
+            git config user.name "clock-data-bot"
+            git config user.email "actions@users.noreply.github.com"
+            git add data.json
+            git commit -m "Update clock data"
+            git push
+          else
+            echo "No changes"
+          fi

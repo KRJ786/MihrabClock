@@ -75,21 +75,26 @@ fieldset.sx{padding:12px 0}.sx>.dd>summary{min-height:52px;display:flex;flex-dir
 .list .tm{font-size:clamp(26px,2.8vw,40px);font-variant-numeric:tabular-nums;white-space:nowrap}
 .list li.on{background:var(--tile);color:var(--panel);border-color:transparent}
 .list li.past .tm{opacity:.5}
+.wx{background:color-mix(in srgb,var(--panel) 55%,transparent);backdrop-filter:blur(12px);border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:20px;padding:14px 22px;display:flex;align-items:center;gap:clamp(18px,3vw,36px);flex-wrap:wrap}
+.wxNow{display:flex;align-items:center;gap:12px}.wxNow .ic{width:44px;height:44px;stroke-width:1.6;color:var(--tile)}.wxNow b{font-size:clamp(30px,3vw,40px);font-weight:500;font-variant-numeric:tabular-nums}.wxNow>span:last-child{display:grid;color:var(--mute);font-size:17px;line-height:1.25}.wxNow small{font-size:13px}
+.wxH{display:flex;gap:clamp(14px,2vw,24px)}.wxH div{display:grid;justify-items:center;gap:3px;font-size:16px;font-variant-numeric:tabular-nums}.wxH small{color:var(--mute);font-size:14px}.wxH .ic{width:24px;height:24px;color:var(--tile)}
 .list.many li{padding:9px 14px}.list.many .nm{font-size:clamp(18px,1.7vw,24px)}.list.many .tm{font-size:clamp(22px,2.3vw,32px)}
 .bell{width:20px;height:20px;opacity:.85}
 .method{font-size:13px;color:var(--mute);margin:10px 6px 0}
-.bg.photo~.app .main>div:first-child{background:color-mix(in srgb,var(--panel) 55%,transparent);backdrop-filter:blur(12px);border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:20px;padding:18px 24px 22px;justify-self:start}
+.lcol{display:grid;justify-items:start;gap:16px}.bg.photo~.app .cbox{background:color-mix(in srgb,var(--panel) 55%,transparent);backdrop-filter:blur(12px);border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:20px;padding:18px 24px 22px;justify-self:start}
 .bg.photo~.app .next{background:color-mix(in srgb,var(--soft) 65%,transparent)}
 @media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}.clock{font-size:clamp(68px,22vw,150px)}}
 </style>
   <section class="main">
-    <div>
+    <div class="lcol"><div class="cbox">
       <div class="clock" id="clock">--:--</div>
       <div class="dates"><div id="greg"></div><div class="h" id="hijri"></div></div>
       <div class="note" id="occ"></div>
       <div class="note" id="schedNote"></div>
       <div class="np" id="np" hidden><button id="npRw" aria-label="Back 10 seconds"><i data-i="rewind"></i></button><button id="npPP" aria-label="Pause"><i data-i="pause"></i></button><div class="npT">Playing <b id="npName"></b><div class="npBar"><i id="npProg"></i></div></div><button id="npX" aria-label="Stop"><i data-i="x"></i></button></div>
       <div class="prev" id="prev" hidden><span id="prevT"></span><button class="btn" id="prevX">Back to this month</button></div>
+    </div>
+    <div class="wx" id="wx" hidden><div class="wxNow"><span id="wxIc"></span><b id="wxT"></b><span><span id="wxC"></span><small id="wxL"></small></span></div><div class="wxH" id="wxH"></div></div>
     </div>
     <div class="card">
       <ul class="list" id="list" aria-label="Today's prayer times"></ul>
@@ -238,11 +243,12 @@ a{color:var(--tile)}
       <div id="ttYears"></div>
     </details></div>
   </details></fieldset>
-  <fieldset class="sx"><details class="dd"><summary><span class="ddh"><i data-i="monitor"></i><span>Display</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted">Clock format, screen and Hijrī date</span></summary>
+  <fieldset class="sx"><details class="dd"><summary><span class="ddh"><i data-i="monitor"></i><span>Display</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted">Clock format, screen, weather and Hijrī date</span></summary>
 
     <div class="g2">
       <div><label class="f" for="sFmt">Clock</label><select id="sFmt"><option value="12">12-hour</option><option value="24">24-hour</option></select></div>
       <div><label class="f" for="sSleep">Screen when nobody is using it</label><select id="sSleep"><option value="0">Always on</option><option value="15">Black after 15 seconds</option><option value="30">Black after 30 seconds</option><option value="60">Black after 1 minute</option><option value="300">Black after 5 minutes</option></select></div>
+      <div><label class="f" for="sWx">Weather</label><select id="sWx"><option value="c">Show in °C</option><option value="f">Show in °F</option><option value="off">Hide</option></select></div>
       <div><label class="f" for="sAdj">Hijrī date adjustment (only when Jaffari dates are unavailable)</label><select id="sAdj"><option value="-2">−2 days</option><option value="-1">−1 day</option><option value="0">None</option><option value="1">+1 day</option><option value="2">+2 days</option></select></div>
     </div>
     </details></fieldset>
@@ -279,7 +285,7 @@ body.adhan .bg::after{opacity:.35}
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
-const APP_VERSION='1.12',APP_UPDATED='7 December 2026';
+const APP_VERSION='1.14',APP_UPDATED='7 December 2026';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const I={schedule:'M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5M16 2v4M8 2v4M3 10h5M17.5 17.5 16 16.3V14M22 16a6 6 0 1 1-12 0 6 6 0 0 1 12 0z',moon:'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9zM19 2v4M21 4h-4',sliders:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',expand:'M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3',bell:'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',clock:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',music:'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',palette:'M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.5 3.3A1.7 1.7 0 0 1 12 22zM7.5 10.5h.01M12 7.5h.01M16.5 10.5h.01',pin:'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',table:'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18',monitor:'M2 3h20v14H2zM8 21h8M12 17v4',image:'M3 3h18v18H3zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21',play:'M7 4l13 8-13 8z',stop:'M6 6h12v12H6z',trash:'M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2',plus:'M12 5v14M5 12h14',check:'M20 6 9 17l-5-5',chev:'M6 9l6 6 6-6',rewind:'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',pause:'M6 4h4v16H6zM14 4h4v16h-4z',x:'M18 6 6 18M6 6l12 12'};
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
@@ -315,7 +321,7 @@ const photoURL=m=>'bg/month-'+String(m).padStart(2,'0')+'.jpg';
 
 const store={get(k,d){try{const v=localStorage.getItem('mihrab.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mihrab.'+k,JSON.stringify(v))}catch(e){}}};
 let devTz='America/Toronto';try{devTz=Intl.DateTimeFormat().resolvedOptions().timeZone||devTz}catch(e){}
-const S=Object.assign({city:'Brampton NW',lat:43.745,lng:-79.8,tz:'America/Toronto',fmt:'12',adj:0,az:{imsak:false,fajr:true,dhuhr:true,maghrib:true},snd:'chime',sleep:30,show:['imsak','fajr','dhuhr','maghrib'],mode:'auto',theme:'month',bgm:'scene',
+const S=Object.assign({city:'Brampton NW',lat:43.745,lng:-79.8,tz:'America/Toronto',fmt:'12',adj:0,az:{imsak:false,fajr:true,dhuhr:true,maghrib:true},snd:'chime',sleep:30,wx:'c',show:['imsak','fajr','dhuhr','maghrib'],mode:'auto',theme:'month',bgm:'scene',
   sched:[{id:'ahd',name:'Duʿāʾ ʿAhd',rec:'',mode:'fajr',off:10,time:'06:30',days:[0,1,2,3,4,5,6],on:true}]},store.get('settings2',{}));
 if(!S.v3){S.bgm='cal';S.v3=1}
 const save=()=>store.set('settings2',S);
@@ -509,6 +515,28 @@ document.addEventListener('pointerdown',keepAwake,{once:true});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake()});
 dua.addEventListener('play',wake);dua.addEventListener('pause',armSleep);dua.addEventListener('ended',armSleep);
 /* ---- tick ---- */
+/* ---- weather (Open-Meteo, no key needed) ---- */
+const WI={sun:'M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',moon:'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z',
+ psun:'M12 2v2M4.9 4.9l1.4 1.4M20 12h2M19.1 4.9l-1.4 1.4M15.9 12.7a4 4 0 0 0-5.9-4.1M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6z',pmoon:'M13 16a3 3 0 1 1 0 6H7a5 5 0 1 1 4.9-6zM10.1 9A6 6 0 0 1 16 4a4 4 0 0 0 6 6 6 6 0 0 1-3 5.2',
+ cloud:'M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9z',fog:'M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2M16 17H7M17 21H9',
+ drizzle:'M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2M8 19v1M8 14v1M16 19v1M16 14v1M12 21v1M12 16v1',rain:'M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2M16 14v6M8 14v6M12 16v6',
+ snow:'M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2M8 15h.01M8 19h.01M12 17h.01M12 21h.01M16 15h.01M16 19h.01',storm:'M6 16.3A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 .5 9M13 12l-3 5h4l-3 5'};
+function wxKind(c,day){if(c===0)return[day?'sun':'moon','Clear'];if(c===1)return[day?'sun':'moon','Mainly clear'];if(c===2)return[day?'psun':'pmoon','Partly cloudy'];if(c===3)return['cloud','Cloudy'];if(c===45||c===48)return['fog','Fog'];
+  if(c>=51&&c<=55)return['drizzle','Drizzle'];if(c===56||c===57)return['drizzle','Freezing drizzle'];if(c>=61&&c<=65)return['rain','Rain'];if(c===66||c===67)return['rain','Freezing rain'];if(c>=71&&c<=77)return['snow','Snow'];
+  if(c>=80&&c<=82)return['rain','Rain showers'];if(c===85||c===86)return['snow','Snow showers'];if(c>=95)return['storm','Thunderstorm'];return['cloud','']}
+const wic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${WI[n]}"/></svg>`;
+const deg=v=>String(Math.round(v)||0).replace('-','−')+'°';
+let WX=null,wxAt=0,wxKey='';
+async function loadWx(){const L=loc(),u=S.wx==='f'?'fahrenheit':'celsius',key=L.lat+','+L.lng+u;wxKey=key;wxAt=Date.now();
+  try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${L.lat}&longitude=${L.lng}&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day&forecast_days=2&timezone=auto&temperature_unit=${u}`);
+    if(!r.ok)return;const j=await r.json();if(key===wxKey&&j.current){WX=j;WX._at=Date.now();renderWx()}}catch(e){}}
+function renderWx(){const box=$('#wx');if(S.wx==='off'||!WX||Date.now()-WX._at>3*36e5){box.hidden=true;return}
+  const c=WX.current,[ci,ct]=wxKind(c.weather_code,c.is_day),h=WX.hourly,nowS=c.time.slice(0,13),out=[];
+  for(let i=0;i<h.time.length&&out.length<3;i++)if(h.time[i].slice(0,13)>nowS)out.push(i);
+  const lab=t=>{const hr=+t.slice(11,13);return S.fmt==='12'?(hr%12||12)+(hr<12?' AM':' PM'):String(hr).padStart(2,'0')+':00'};
+  $('#wxIc').innerHTML=wic(ci);$('#wxT').textContent=deg(c.temperature_2m);$('#wxC').textContent=ct;$('#wxL').textContent=loc().name;
+  $('#wxH').innerHTML=out.map(i=>`<div><small>${lab(h.time[i])}</small>${wic(wxKind(h.weather_code[i],h.is_day[i])[0])}<span>${deg(h.temperature_2m[i])}</span></div>`).join('');
+  box.hidden=false}
 function tick(){
   const now=new Date(),L=loc(),[y,m,d]=ymd(now,L.tz);
   if(`${y}-${m}-${d}`!==dayKey){const first=!dayKey;recompute(now);if(!first)loadData()}
@@ -520,6 +548,8 @@ function tick(){
   for(const k of ROWS.map(r=>r[0])){const key=dayKey+k,dt=now-T[k];if(S.az[k]&&dt>=0&&dt<9e4&&!fired[key]){fired[key]=1;store.set('fired',fired);playAdhan(k);renderList(now)}}
   for(const sc of S.sched){if(!sc.on||!sc.rec||!sc.days.includes(wday(now,L.tz)))continue;const key=dayKey+'s'+sc.id,dt=now-schedAt(sc,T,y,m,d,L.tz);if(dt>=0&&dt<9e4&&!fired[key]){fired[key]=1;store.set('fired',fired);playRec(sc.rec,sc.name)}}
   if(now.getSeconds()===0)renderList(now);
+  if(S.wx!=='off'){const L2=loc(),k2=L2.lat+','+L2.lng+(S.wx==='f'?'fahrenheit':'celsius');if(k2!==wxKey||Date.now()-wxAt>9e5)loadWx()}
+  renderWx();
 }
 
 /* ---- panels ---- */
@@ -611,7 +641,7 @@ $('#sShow').innerHTML=ALLROWS.map(([k,n])=>`<label><input type="checkbox" data-s
 $('#sAz').innerHTML=ROWS.map(([k,n])=>`<label class="chk"><input type="checkbox" data-az="${k}"> ${k==='imsak'?'Imsāk reminder (chime)':n}</label>`).join('');
 function fillS(){
   $('#sCity').value=CITIES.some(c=>c[0]===S.city)?S.city:'custom';$('#custom').hidden=$('#sCity').value!=='custom';
-  $('#sLat').value=S.lat;$('#sLng').value=S.lng;$('#sTz').value=S.tz;$('#sFmt').value=S.fmt;$('#sSleep').value=S.sleep||0;$('#sAdj').value=S.adj;
+  $('#sLat').value=S.lat;$('#sLng').value=S.lng;$('#sTz').value=S.tz;$('#sFmt').value=S.fmt;$('#sWx').value=S.wx||'c';$('#sSleep').value=S.sleep||0;$('#sAdj').value=S.adj;
   $('#sMode').value=S.mode;$('#sTheme').value=S.theme;$('#sBg').value=S.bgm;$('#pMonth').value=S._m||1;
   const L=loc(),[y,mo]=ymd(new Date(),L.tz);$('#ttYear').value=mo===12?y+1:y;
   $$('[data-az]').forEach(c=>c.checked=!!S.az[c.dataset.az]);
@@ -621,7 +651,7 @@ function applyS(){
   const c=$('#sCity').value;S.city=c;$('#custom').hidden=c!=='custom';
   S.lat=+$('#sLat').value||0;S.lng=+$('#sLng').value||0;
   const tz=$('#sTz').value.trim();try{new Intl.DateTimeFormat('en',{timeZone:tz});S.tz=tz}catch(e){if(tz)toast('That time zone was not recognised. Try a name like America/Toronto.')}
-  S.fmt=$('#sFmt').value;S.sleep=+$('#sSleep').value;S.adj=+$('#sAdj').value;S.snd=$('#sSnd').value;S.mode=$('#sMode').value;S.theme=$('#sTheme').value;S.bgm=$('#sBg').value;
+  S.fmt=$('#sFmt').value;S.wx=$('#sWx').value;S.sleep=+$('#sSleep').value;S.adj=+$('#sAdj').value;S.snd=$('#sSnd').value;S.mode=$('#sMode').value;S.theme=$('#sTheme').value;S.bgm=$('#sBg').value;
   $$('[data-az]').forEach(x=>S.az[x.dataset.az]=x.checked);
   const sh=[...$$('[data-show]')].filter(x=>x.checked).map(x=>x.dataset.show);if(sh.length)S.show=sh;else $$('[data-show]').forEach(c=>c.checked=S.show.includes(c.dataset.show));
   save();recompute(new Date());tick();

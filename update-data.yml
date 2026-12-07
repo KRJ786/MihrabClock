@@ -21,7 +21,7 @@ jobs:
           cat > /tmp/update_data.py <<'PY'
           #!/usr/bin/env python3
           """Mihrab Home Clock: refresh data.json from jaffari.org (Hijri dates, occasions)
-          and time.masumeen.org (Brampton NW prayer times). Standard library only."""
+          and time.masumeen.org (prayer times for the GTA locations). Standard library only."""
           import json, re, html, datetime, urllib.request, os, sys
 
           UA = {'User-Agent': 'Mozilla/5.0 (MihrabHomeClock data updater; personal use)'}
@@ -89,10 +89,14 @@ jobs:
           ROW_RE = re.compile(r'<td[^>]*>\s*([A-Z][a-z]{2})\s+(\d{1,2})\s*</td>((?:\s*<td[^>]*>[^<]*</td>){4,7})')
 
 
+          KINDS = ['imsak', 'fajr', 'sunrise', 'dhuhr', 'sunset', 'maghrib', 'midnight']
+
+
           def to_min(t, kind):
               h, m = map(int, t.split(':'))
-              if kind == 2 and h < 11: h += 12          # Dhuhr: 1:15 -> 13:15
-              if kind == 3 and h < 12: h += 12          # Maghrib is always evening
+              if kind == 'dhuhr' and h < 11: h += 12                      # 1:15 -> 13:15
+              if kind in ('sunset', 'maghrib') and h < 12: h += 12        # always evening
+              if kind == 'midnight': h = 24 if h == 12 else h + 24 if h < 6 else h + 12 if h < 12 else h
               return h * 60 + m
 
 
@@ -101,10 +105,10 @@ jobs:
               for mon, day, cells in ROW_RE.findall(page):
                   t = re.findall(r'>\s*(\d{1,2}:\d{2})\s*<', cells)
                   if len(t) < 6: continue
-                  idx = [0, 1, 3, 5] if len(t) >= 6 else [0, 1, 2, 3]
                   mo = GM[mon.lower()]
                   y = year_for(mo)
-                  out.setdefault(str(y), {})[f'{mo}-{int(day)}'] = [to_min(t[j], k) for k, j in enumerate(idx)]
+                  # all columns: Imsak, Fajr, Sunrise, Dhuhr, Sunset, Maghrib, Midnight
+                  out.setdefault(str(y), {})[f'{mo}-{int(day)}'] = [to_min(t[j], k) for j, k in enumerate(KINDS[:len(t)])]
               return out
 
 
@@ -114,7 +118,9 @@ jobs:
               times = {}
               today = datetime.date.today()
               cur, nxt = str(today.year), str(today.year + 1)
-              if len(have.get(cur, {})) < 360:
+              def missing(tab, need):  # too few days, or days stored in the older 4-column format
+                  return len(tab) < need or any(len(v) < 7 for v in tab.values())
+              if missing(have.get(cur, {}), 360):
                   try:
                       page = get(f'https://time.masumeen.org/?l={loc}&v=365')
                       yr = int(re.search(r'Full year timings for (\d{4})', page).group(1))
@@ -123,7 +129,7 @@ jobs:
                       print('masumeen', loc, 'fetched', yr, 'year table')
                   except Exception as e:
                       print('masumeen', loc, 'year view failed:', e, file=sys.stderr)
-              if today.month == 12 and len(have.get(nxt, {})) < 31:
+              if today.month == 12 and missing(have.get(nxt, {}), 31):
                   try:  # 30-day view reaches into January before the new year's table exists
                       page = get(f'https://time.masumeen.org/?l={loc}&v=30')
                       st = {'y': today.year, 'prev': None}
@@ -160,10 +166,13 @@ jobs:
                   have = locs.get(loc, {})
                   t = masumeen(loc, have)
                   if t or len(have.get(str(datetime.date.today().year), {})) >= 360: got += 1
+                  if any(len(v) == 7 for yv in t.values() for v in yv.values()):
+                      for y in t:  # a full new-format table replaces any old 4-column days
+                          if len(t[y]) >= 360: locs.setdefault(loc, {})[y] = {}
                   for y, v in t.items():
                       locs.setdefault(loc, {}).setdefault(y, {})
                       for k, val in v.items():          # never overwrite days already stored from a full table
-                          if y in have and len(have[y]) >= 360 and k in have[y]: continue
+                          if y in have and len(have[y]) >= 360 and len(have[y].get(k, [])) >= len(val): continue
                           locs[loc][y][k] = val
               data['locs'] = locs
               data['times'] = locs.get('bramptonnw', old.get('times', {}))   # older clock versions

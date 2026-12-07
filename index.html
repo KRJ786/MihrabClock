@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mihrab Home Clock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Jost:wght@300;400;500&family=Noto+Sans:wght@300;400;500;600&display=swap">
+<style>
+/* VOICE: calm, reverent, readable from across a room
+   IDEA: a hallway clock whose window changes with the Islamic month
+   PICTURE: a painted skyline for the month (Karbalāʾ, the Kaʿbah, Madīnah, Mashhad, lanterns) or the family's own photo
+   COLOUR and TYPE: each theme has a ground, a glaze and an accent, light and dark; Jost digits, Amiri Arabic
+   LAYOUT: clock + countdown left, glass card of four prayers right, scene along the bottom, panels slide over */
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#0b2a33);--panel:light-dark(#fffdf8,#0f3540);--ink:light-dark(#0b2a33,#f1ece2);--mute:light-dark(#4d676d,#9fbcbf);--tile:light-dark(#17807d,#4cc3bd);--acc:light-dark(#b9502f,#f0906f);--line:light-dark(#dcd5c7,#1f4c57);--soft:light-dark(#e7f2f0,#123f4a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 'Noto Sans',system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;transition:background .6s}
+.ar{font-family:Amiri,serif;direction:rtl}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.nav button,.btn,.tabs button{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+legend,.ph h2{display:flex;align-items:center;gap:10px}
+legend .ic{color:var(--tile)}.ph h2 .ic{width:28px;height:28px;color:var(--tile)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.bg{position:fixed;inset:0;z-index:0;overflow:hidden}
+.bg>svg,.bg>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 88%,transparent) 0%,color-mix(in srgb,var(--bg) 62%,transparent) 42%,transparent 78%)}
+.bg.photo::after{background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 45%,transparent),color-mix(in srgb,var(--bg) 20%,transparent) 55%,color-mix(in srgb,var(--bg) 4%,transparent))}
+.bg.plain::after{display:none}
+.app{position:relative;z-index:1;min-height:100dvh;display:grid;grid-template-rows:auto 1fr auto;padding:clamp(16px,2.6vw,36px) max(4vw,16px) 0;max-width:1400px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;color:var(--mute);font-size:15px}
+.top b{color:var(--ink);font-weight:500}
+#soundHint{color:var(--acc)}
+</style>
+<div class="bg" id="bg" aria-hidden="true"></div>
+<div class="app">
+  <header class="top">
+    <span></span>
+    <span id="soundHint">Tap anywhere once so the adhān and duʿās can play</span>
+  </header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(20px,4vw,64px);align-items:start;padding-block:clamp(18px,4vh,48px)}
+.clock,.list .tm,.next b{font-family:Jost,'Noto Sans',sans-serif}
+.clock{font-weight:300;font-size:clamp(76px,13vw,184px);line-height:.95;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.clock small{font-size:.28em;font-weight:400;letter-spacing:0;margin-inline-start:.25em;color:var(--mute)}
+.dates{margin-top:14px;font-size:clamp(18px,1.8vw,24px);line-height:1.35}
+.dates sup{font-size:.6em;line-height:0;vertical-align:.55em;margin-inline-start:1px}
+.dates .h{color:var(--tile);font-weight:500}
+.next{margin-top:22px;display:inline-flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:12px 18px;border-radius:14px;background:color-mix(in srgb,var(--panel) 80%,transparent);backdrop-filter:blur(8px);font-size:clamp(17px,1.6vw,21px)}
+.next b{font-weight:600;color:var(--acc);font-variant-numeric:tabular-nums}
+.note{margin-top:12px;color:var(--mute);font-size:15px}
+.note b{color:var(--ink);font-weight:500}
+.card{background:color-mix(in srgb,var(--panel) 60%,transparent);backdrop-filter:blur(10px);border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:20px;padding:10px 12px 14px}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:grid;grid-template-columns:1fr auto 26px;align-items:center;gap:12px;padding:14px 14px;border-bottom:1px solid var(--line);border-radius:12px}
+.list li:last-child{border-bottom:0}
+.list .nm{font-size:clamp(20px,2vw,28px);font-weight:500}
+.list .tm{font-size:clamp(26px,2.8vw,40px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.list li.on{background:var(--tile);color:var(--panel);border-color:transparent}
+.list li.past .tm{opacity:.5}
+.bell{width:20px;height:20px;opacity:.85}
+.method{font-size:13px;color:var(--mute);margin:10px 6px 0}
+.bg.photo~.app .main>div:first-child{background:color-mix(in srgb,var(--panel) 55%,transparent);backdrop-filter:blur(12px);border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:20px;padding:18px 24px 22px;justify-self:start}
+.bg.photo~.app .next{background:color-mix(in srgb,var(--soft) 65%,transparent)}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}.clock{font-size:clamp(68px,22vw,150px)}}
+</style>
+  <section class="main">
+    <div>
+      <div class="clock" id="clock">--:--</div>
+      <div class="dates"><div id="greg"></div><div class="h" id="hijri"></div></div>
+      <div class="note" id="occ"></div>
+      <div class="note" id="schedNote"></div>
+      <div class="np" id="np" hidden><button id="npRw" aria-label="Back 10 seconds"><i data-i="rewind"></i></button><button id="npPP" aria-label="Pause"><i data-i="pause"></i></button><div class="npT">Playing <b id="npName"></b><div class="npBar"><i id="npProg"></i></div></div><button id="npX" aria-label="Stop"><i data-i="x"></i></button></div>
+      <div class="prev" id="prev" hidden><span id="prevT"></span><button class="btn" id="prevX">Back to this month</button></div>
+    </div>
+    <div class="card">
+      <ul class="list" id="list" aria-label="Today's prayer times"></ul>
+    </div>
+  </section>
+
+<style>
+.nav{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:12px 0 calc(18px + env(safe-area-inset-bottom))}
+.nav button{min-height:48px;padding:0 22px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 65%,transparent);backdrop-filter:blur(8px);font-size:16px;font-weight:500}
+.nav button:hover{border-color:var(--tile)}
+.nav .pri{background:var(--tile);color:var(--panel);border-color:var(--tile)}
+</style>
+  <nav class="nav">
+    <button data-open="schedule"><i data-i="schedule"></i>Schedule</button>
+    <button data-open="occasions"><i data-i="moon"></i>Occasions</button>
+    <button data-open="settings"><i data-i="sliders"></i>Settings</button>
+    <button id="fs"><i data-i="expand"></i>Full screen</button>
+  </nav>
+</div>
+
+<style>
+.sheet{position:fixed;inset:0;z-index:20;display:none;background:color-mix(in srgb,var(--bg) 60%,transparent);backdrop-filter:blur(6px)}
+.sheet.open{display:flex;justify-content:flex-end}
+.pane{width:min(580px,100%);height:100%;overflow-y:auto;background:var(--panel);border-inline-start:1px solid var(--line);padding:24px clamp(18px,3vw,32px) 48px;box-shadow:-20px 0 60px rgb(0 0 0/.2);animation:slide .25s ease-out}
+@keyframes slide{from{transform:translateX(40px);opacity:0}}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.ph h2{margin:0;font-size:32px;font-weight:500;line-height:1.05}
+.x{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:none;font-size:22px;line-height:1;flex:none}
+.muted{color:var(--mute);font-size:15px}
+fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:16px 0 18px}
+legend{font-weight:600;font-size:18px;padding:0 0 8px}
+label.f{display:block;margin:10px 0 4px;font-size:15px;color:var(--mute)}
+select,input[type=number],input[type=text],input[type=time],textarea{width:100%;min-height:46px;padding:8px 12px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+textarea{min-height:110px;font-size:14px;resize:vertical}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.chk{display:flex;align-items:center;gap:12px;min-height:44px;font-size:17px}
+.chk input{width:22px;height:22px;accent-color:var(--tile)}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.btn{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--bg)}
+.btn.pri{background:var(--tile);border-color:var(--tile);color:var(--panel)}
+input[type=file]{font-size:15px;max-width:100%;margin-top:4px}
+.msg{font-size:15px;margin-top:8px;color:var(--tile)}
+a{color:var(--tile)}
+</style>
+
+<div class="sheet" id="schedule" role="dialog" aria-modal="true" aria-labelledby="sch"><div class="pane">
+<style>
+.sc{border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:14px;background:var(--bg)}
+.sc.off{opacity:.65}
+.sc .hd{display:flex;gap:10px;align-items:center}
+.sc .hd input[type=text]{font-weight:600;font-size:18px}
+.days{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.days button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:none;font-size:14px}
+.days button[aria-pressed=true]{background:var(--tile);color:var(--panel);border-color:var(--tile)}
+.rec{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.rec span{flex:1;overflow-wrap:anywhere}
+.sw{display:flex;align-items:center;gap:8px;font-size:15px;white-space:nowrap}
+.sw input{width:22px;height:22px;accent-color:var(--tile)}
+</style>
+  <div class="ph"><h2 id="sch"><i data-i="schedule"></i>Adhān and schedule</h2><button class="x" data-close aria-label="Close">×</button></div>
+  <fieldset id="azBox" style="border-top:0;padding-top:0"><legend><i data-i="bell"></i>Adhān</legend>
+    <div id="sAz"></div>
+    <label class="f" for="sSnd">Sound</label><select id="sSnd"></select>
+    <p class="muted">To use your own adhān, add it under My recordings below, then choose it here.</p>
+    <div class="btns"><button class="btn" id="test"><i data-i="play"></i>Play a test</button><button class="btn" id="stopT"><i data-i="stop"></i>Stop</button></div>
+  </fieldset>
+  <fieldset style="padding-bottom:4px"><legend><i data-i="clock"></i>Scheduled recordings</legend>
+  <p class="muted" style="margin-top:0">Play a recording at a set time, or a set number of minutes after a prayer. Duʿāʾ ʿAhd is ready to go: add your recording below and choose it.</p>
+  <div id="slist"></div>
+  <button class="btn" id="sAdd"><i data-i="plus"></i>Add another</button>
+  </fieldset>
+  <fieldset style="margin-top:22px"><legend><i data-i="music"></i>My recordings</legend>
+    <p class="muted" style="margin:0 0 6px">MP3 or WAV files. They stay on this device and can be used for the adhān or any schedule.</p>
+    <input type="file" id="recUp" accept="audio/*" multiple aria-label="Add recordings">
+    <div id="recList"></div>
+  </fieldset>
+</div></div>
+
+<div class="sheet" id="gallery" role="dialog" aria-modal="true" aria-labelledby="gh"><div class="pane wide">
+<style>
+#gallery{z-index:25}
+.pane.wide{width:min(1100px,100%)}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.gal button{display:block;padding:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg);text-align:start}
+.gal .th{display:block;position:relative;aspect-ratio:16/10;overflow:hidden}
+.gal .th svg,.gal .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.gal .cap{display:block;padding:10px 12px 12px}
+.gal .cap b{display:block;font-weight:500;font-size:17px}
+.gal .cap span{font-size:14px;color:var(--mute)}
+.gal button.cur{outline:3px solid var(--tile);outline-offset:2px}
+.prev{margin-top:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:14px;background:var(--acc);color:var(--panel);font-size:15px}
+.prev .btn{min-height:40px;background:var(--panel);color:var(--ink);border-color:transparent}
+</style>
+  <div class="ph"><h2 id="gh"><i data-i="image"></i>Backgrounds by month</h2><button class="x" data-close aria-label="Close">×</button></div>
+  <p class="muted">Each Islamic month has its own background and colours. Tap one to preview it on the clock. Switch between photos and painted scenes in Settings › Look.</p>
+  <div class="gal" id="gal"></div>
+</div></div>
+
+<div class="sheet" id="occasions" role="dialog" aria-modal="true" aria-labelledby="oh"><div class="pane">
+<style>
+.ol{list-style:none;margin:0;padding:0}
+.ol li{display:grid;grid-template-columns:1fr auto;gap:2px 14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.ol .t{font-weight:500;font-size:18px}
+.ol .d{color:var(--mute);font-size:15px}
+.ol .c{grid-row:1/3;grid-column:2;align-self:center;text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--tile);font-weight:500}
+.ol li.today .c{color:var(--acc)}
+</style>
+  <div class="ph"><h2 id="oh"><i data-i="moon"></i>Coming occasions</h2><button class="x" data-close aria-label="Close">×</button></div>
+  <ul class="ol" id="olist"></ul>
+  <p class="muted">Dates follow the Umm al-Qurā calendar. Moon sighting can shift them by a day or two. Set an adjustment in Settings to match your community.</p>
+</div></div>
+
+<div class="sheet" id="settings" role="dialog" aria-modal="true" aria-labelledby="sh"><div class="pane">
+  <div class="ph"><h2 id="sh"><i data-i="sliders"></i>Settings</h2><button class="x" data-close aria-label="Close">×</button></div>
+  <fieldset><legend><i data-i="palette"></i>Look</legend>
+    <div class="g2">
+      <div><label class="f" for="sMode">Mode</label><select id="sMode"><option value="auto">Follow device</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+      <div><label class="f" for="sTheme">Colours</label><select id="sTheme"></select></div>
+    </div>
+    <label class="f" for="sBg">Background</label><select id="sBg"><option value="cal">Photo for the Islamic month</option><option value="scene">Painted scene for the Islamic month</option><option value="photo">Photos I add on this device</option><option value="plain">Plain colour</option></select>
+    <div class="btns"><button class="btn pri" data-open="gallery"><i data-i="image"></i>See all month backgrounds</button></div>
+    <label class="f" for="pMonth">Add a photo for</label>
+    <div class="g2"><select id="pMonth"></select><input type="file" id="pFile" accept="image/*" aria-label="Choose photo"></div>
+    <div class="btns"><button class="btn" id="pDel"><i data-i="trash"></i>Remove photo for this month</button></div>
+    <div class="msg" id="pMsg"></div>
+  </fieldset>
+  <fieldset><legend><i data-i="pin"></i>Location</legend>
+    <label class="f" for="sCity">City</label><select id="sCity"></select>
+    <div id="custom" hidden><div class="g3">
+      <div><label class="f" for="sLat">Latitude</label><input type="number" id="sLat" step="0.0001"></div>
+      <div><label class="f" for="sLng">Longitude</label><input type="number" id="sLng" step="0.0001"></div>
+      <div><label class="f" for="sTz">Time zone</label><input type="text" id="sTz" placeholder="America/Toronto"></div>
+    </div></div>
+  </fieldset>
+  <fieldset id="ttBox"><legend><i data-i="table"></i>Brampton NW timetable</legend>
+    <div class="muted" id="ttState"></div>
+    <p class="muted">Each January: open <a href="https://time.masumeen.org/?l=bramptonnw&amp;v=365">the year view on time.masumeen.org</a>, select the whole table, copy it, and paste it here.</p>
+    <div class="g2"><div><label class="f" for="ttYear">Year of the table</label><input type="number" id="ttYear"></div><div></div></div>
+    <label class="f" for="ttText">Pasted table</label><textarea id="ttText" placeholder="Jan 1   6:04   6:09   7:51   12:24   4:52   5:12   11:30 …"></textarea>
+    <div class="btns"><button class="btn pri" id="ttSave"><i data-i="check"></i>Use this table</button></div>
+    <div class="msg" id="ttMsg"></div>
+    <div id="ttYears"></div>
+  </fieldset>
+  <fieldset><legend><i data-i="monitor"></i>Display</legend>
+    <div class="g2">
+      <div><label class="f" for="sFmt">Clock</label><select id="sFmt"><option value="12">12-hour</option><option value="24">24-hour</option></select></div>
+      <div><label class="f" for="sSleep">Screen when nobody is using it</label><select id="sSleep"><option value="0">Always on</option><option value="15">Black after 15 seconds</option><option value="30">Black after 30 seconds</option><option value="60">Black after 1 minute</option><option value="300">Black after 5 minutes</option></select></div>
+      <div><label class="f" for="sAdj">Hijrī date adjustment</label><select id="sAdj"><option value="-2">−2 days</option><option value="-1">−1 day</option><option value="0">None</option><option value="1">+1 day</option><option value="2">+2 days</option></select></div>
+    </div>
+  </fieldset>
+  <p class="muted">For an always-on display: plug the tablet in, tap Full screen, and turn off auto-lock in the tablet's settings.</p>
+</div></div>
+
+<style>
+.play{position:fixed;inset:0;z-index:40;display:none;place-items:center;text-align:center;padding:24px}
+.play.open{display:grid;animation:pop .35s ease-out}
+@keyframes pop{from{opacity:0;transform:scale(.97)}}
+.pop{background:color-mix(in srgb,var(--panel) 62%,transparent);backdrop-filter:blur(14px);border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:28px;padding:clamp(28px,5vw,56px) clamp(32px,7vw,88px);box-shadow:0 30px 80px rgb(0 0 0/.25)}
+.play .ar{font-size:clamp(46px,9vw,96px);line-height:1.5;color:var(--ink)}
+.play h2{font-size:clamp(28px,4vw,44px);font-weight:500;margin:4px 0 26px;line-height:1.1;color:var(--ink)}
+.play button{min-height:52px;padding:0 32px;border-radius:999px;border:1px solid var(--line);background:var(--tile);color:var(--panel);font-size:18px;font-weight:500;display:inline-flex;align-items:center;gap:8px}
+.app{transition:opacity .45s}
+body.adhan .app{opacity:0;pointer-events:none}
+body.adhan .bg::after{opacity:.35}
+.np{margin-top:14px;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;background:color-mix(in srgb,var(--soft) 70%,transparent)}
+.np button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;flex:none}
+.np #npPP{background:var(--tile);color:var(--panel);border-color:var(--tile)}
+.npT{flex:1;font-size:15px}
+.npT b{font-weight:600}
+.npBar{height:4px;border-radius:2px;background:color-mix(in srgb,var(--ink) 15%,transparent);margin-top:6px;overflow:hidden}
+.npBar i{display:block;height:100%;width:0;background:var(--tile)}
+.sleep{position:fixed;inset:0;z-index:60;background:#000;opacity:0;pointer-events:none;transition:opacity 1.2s;cursor:none}
+.sleep.on{opacity:1;pointer-events:auto}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--panel);padding:12px 18px;border-radius:12px;font-size:15px;max-width:min(92vw,520px);display:none}
+</style>
+<div class="play" id="play" role="alertdialog" aria-labelledby="plT"><div class="pop"><div class="ar" id="plA"></div><h2 id="plT"></h2><button id="plStop"><i data-i="stop"></i>Stop</button></div></div>
+<div class="toast" id="toast" role="status"></div>
+<div class="sleep" id="sleep" aria-hidden="true"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const I={schedule:'M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5M16 2v4M8 2v4M3 10h5M17.5 17.5 16 16.3V14M22 16a6 6 0 1 1-12 0 6 6 0 0 1 12 0z',moon:'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9zM19 2v4M21 4h-4',sliders:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',expand:'M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3',bell:'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',clock:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',music:'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',palette:'M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.5 3.3A1.7 1.7 0 0 1 12 22zM7.5 10.5h.01M12 7.5h.01M16.5 10.5h.01',pin:'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',table:'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18',monitor:'M2 3h20v14H2zM8 21h8M12 17v4',image:'M3 3h18v18H3zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21',play:'M7 4l13 8-13 8z',stop:'M6 6h12v12H6z',trash:'M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2',plus:'M12 5v14M5 12h14',check:'M20 6 9 17l-5-5',rewind:'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',pause:'M6 4h4v16H6zM14 4h4v16h-4z',x:'M18 6 6 18M6 6l12 12'};
+const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
+$$('i[data-i]').forEach(e=>e.outerHTML=ic(e.dataset.i));
+/* Brampton NW 2026 from time.masumeen.org: [fajr, dhuhr, maghrib] in minutes after midnight, standard time (EST). Imsāk = Fajr − 5. */
+const BRAMPTON=[[369,744,1032],[369,744,1033],[369,745,1034],[370,745,1035],[370,746,1036],[370,746,1037],[370,747,1038],[369,747,1039],[369,748,1040],[369,748,1041],[369,748,1042],[369,749,1043],[369,749,1044],[368,749,1045],[368,750,1046],[368,750,1048],[367,750,1049],[367,751,1050],[366,751,1051],[366,751,1053],[365,752,1054],[365,752,1055],[364,752,1056],[364,752,1058],[363,753,1059],[362,753,1060],[362,753,1061],[361,753,1063],[360,753,1064],[359,754,1065],[358,754,1067],[357,754,1068],[357,754,1069],[356,754,1071],[355,754,1072],[354,754,1073],[353,754,1075],[351,754,1076],[350,755,1077],[349,755,1078],[348,755,1080],[347,755,1081],[346,755,1082],[344,755,1084],[343,754,1085],[342,754,1086],[340,754,1087],[339,754,1089],[338,754,1090],[336,754,1091],[335,754,1093],[333,754,1094],[332,754,1095],[330,754,1096],[329,753,1098],[327,753,1099],[326,753,1100],[324,753,1102],[322,753,1103],[321,753,1104],[319,752,1105],[317,752,1107],[316,752,1108],[314,752,1109],[312,752,1110],[310,751,1112],[309,751,1113],[307,751,1114],[305,751,1115],[303,750,1117],[301,750,1118],[299,750,1119],[297,749,1120],[296,749,1122],[294,749,1123],[292,749,1124],[290,748,1125],[288,748,1127],[286,748,1128],[284,747,1129],[282,747,1130],[280,747,1132],[278,747,1133],[276,746,1134],[274,746,1135],[272,746,1136],[270,745,1138],[268,745,1139],[265,745,1140],[263,744,1141],[261,744,1143],[259,744,1144],[257,744,1145],[255,743,1146],[253,743,1148],[251,743,1149],[249,742,1150],[247,742,1151],[245,742,1153],[243,742,1154],[241,741,1155],[238,741,1156],[236,741,1158],[234,741,1159],[232,740,1160],[230,740,1161],[228,740,1163],[226,740,1164],[224,739,1165],[222,739,1166],[220,739,1168],[217,739,1169],[215,739,1170],[213,738,1171],[211,738,1173],[209,738,1174],[207,738,1175],[205,738,1176],[203,738,1178],[201,738,1179],[196,737,1181],[194,737,1182],[192,737,1184],[190,737,1185],[188,737,1186],[186,737,1187],[184,737,1189],[182,737,1190],[180,737,1191],[178,737,1192],[176,737,1193],[175,737,1194],[173,737,1196],[171,737,1197],[169,737,1198],[167,737,1199],[165,737,1200],[164,737,1201],[162,737,1202],[160,737,1203],[159,737,1204],[157,737,1205],[155,737,1206],[154,737,1207],[152,737,1208],[151,738,1209],[150,738,1210],[148,738,1211],[147,738,1212],[146,738,1213],[144,738,1214],[144,738,1214],[143,738,1215],[142,739,1215],[141,739,1216],[140,739,1217],[139,739,1218],[138,739,1218],[138,739,1219],[137,740,1220],[136,740,1220],[136,740,1221],[135,740,1221],[135,740,1222],[134,741,1222],[134,741,1223],[134,741,1223],[134,741,1223],[134,742,1224],[134,742,1224],[134,742,1224],[134,742,1225],[134,742,1225],[135,743,1225],[135,743,1225],[135,743,1225],[136,743,1225],[137,743,1225],[137,744,1225],[138,744,1225],[139,744,1225],[141,744,1224],[142,745,1224],[143,745,1224],[144,745,1223],[145,745,1223],[146,745,1222],[148,745,1222],[149,746,1222],[151,746,1221],[152,746,1220],[153,746,1220],[155,746,1219],[157,746,1218],[158,746,1218],[160,746,1217],[161,747,1216],[163,747,1215],[165,747,1214],[166,747,1214],[168,747,1213],[170,747,1212],[172,747,1211],[174,747,1210],[175,747,1209],[177,747,1208],[179,747,1206],[181,747,1205],[183,747,1204],[184,747,1203],[186,747,1202],[188,747,1200],[188,747,1200],[190,747,1199],[192,747,1198],[193,746,1197],[195,746,1195],[197,746,1194],[199,746,1192],[201,746,1191],[203,746,1190],[204,746,1188],[206,746,1187],[208,745,1185],[210,745,1184],[211,745,1182],[213,745,1181],[215,745,1179],[216,744,1177],[218,744,1176],[220,744,1174],[222,744,1172],[223,743,1171],[225,743,1169],[226,743,1167],[228,743,1166],[230,742,1164],[231,742,1162],[233,742,1160],[234,742,1159],[236,741,1157],[237,741,1155],[239,741,1153],[240,740,1151],[242,740,1150],[243,740,1148],[245,739,1146],[246,739,1144],[248,739,1142],[249,738,1140],[251,738,1139],[252,738,1137],[253,737,1135],[255,737,1133],[256,737,1131],[258,736,1129],[259,736,1127],[260,735,1125],[262,735,1124],[263,735,1122],[264,734,1120],[266,734,1118],[267,734,1116],[268,733,1114],[270,733,1112],[271,733,1111],[272,732,1109],[273,732,1107],[275,732,1105],[276,731,1103],[277,731,1101],[279,731,1100],[280,730,1098],[282,730,1094],[284,729,1092],[285,729,1091],[286,729,1089],[287,728,1087],[288,728,1086],[290,728,1084],[291,728,1082],[292,727,1080],[293,727,1079],[295,727,1077],[296,727,1076],[297,726,1074],[298,726,1072],[299,726,1071],[301,726,1069],[302,725,1067],[303,725,1066],[304,725,1064],[305,725,1063],[307,725,1061],[308,725,1060],[309,724,1058],[310,724,1057],[311,724,1055],[312,724,1054],[314,724,1053],[315,724,1051],[316,724,1050],[317,724,1048],[318,724,1047],[318,724,1047],[319,724,1046],[321,724,1045],[322,724,1043],[323,724,1042],[324,724,1041],[325,724,1040],[326,724,1039],[327,724,1038],[329,724,1036],[330,724,1035],[331,724,1034],[332,725,1033],[333,725,1032],[334,725,1032],[335,725,1031],[336,725,1030],[338,726,1029],[339,726,1028],[340,726,1027],[341,726,1027],[342,726,1026],[343,727,1025],[344,727,1025],[345,727,1024],[346,728,1024],[347,728,1023],[348,728,1023],[349,729,1022],[350,729,1022],[352,730,1022],[353,730,1021],[353,731,1021],[354,731,1021],[355,731,1021],[356,732,1021],[357,732,1021],[358,733,1021],[358,733,1021],[359,734,1021],[360,734,1021],[361,735,1021],[361,735,1021],[362,736,1022],[363,736,1022],[363,737,1022],[364,737,1023],[364,738,1023],[365,738,1024],[365,739,1024],[366,739,1025],[366,740,1025],[367,740,1026],[367,740,1026],[368,741,1027],[368,741,1028],[368,742,1028],[369,742,1029],[369,743,1030],[369,743,1031],[369,744,1032]];
+const CITIES=[['Brampton NW',43.745,-79.8,'America/Toronto',1],['Toronto',43.6532,-79.3832,'America/Toronto'],['Mississauga',43.589,-79.6441,'America/Toronto'],['Ottawa',45.4215,-75.6972,'America/Toronto'],['Montréal',45.5019,-73.5674,'America/Toronto'],['Calgary',51.0447,-114.0719,'America/Edmonton'],['Edmonton',53.5461,-113.4938,'America/Edmonton'],['Vancouver',49.2827,-123.1207,'America/Vancouver'],['Dearborn',42.3223,-83.1763,'America/Detroit'],['New York',40.7128,-74.006,'America/New_York'],['Houston',29.7604,-95.3698,'America/Chicago'],['London',51.5074,-0.1278,'Europe/London'],['Birmingham',52.4862,-1.8904,'Europe/London'],['Dubai',25.2048,55.2708,'Asia/Dubai'],['Karachi',24.8607,67.0011,'Asia/Karachi'],['Lucknow',26.8467,80.9462,'Asia/Kolkata'],['Mumbai',19.076,72.8777,'Asia/Kolkata'],['Najaf',32.0259,44.3462,'Asia/Baghdad'],['Karbalāʾ',32.616,44.0249,'Asia/Baghdad'],['Qum',34.6416,50.8746,'Asia/Tehran'],['Mashhad',36.2605,59.6168,'Asia/Tehran'],['Beirut',33.8938,35.5018,'Asia/Beirut'],['Dar es Salaam',-6.7924,39.2083,'Africa/Dar_es_Salaam'],['Nairobi',-1.2921,36.8219,'Africa/Nairobi'],['Sydney',-33.8688,151.2093,'Australia/Sydney'],['Melbourne',-37.8136,144.9631,'Australia/Melbourne']];
+const ROWS=[['imsak','Imsāk'],['fajr','Fajr'],['dhuhr','Ẓuhr'],['maghrib','Maghrib']];
+const PN=Object.fromEntries(ROWS);
+const MONTHS=['Muḥarram','Ṣafar','Rabīʿ al-Awwal','Rabīʿ al-Ākhir','Jumādā al-Ūlā','Jumādā al-Ākhirah','Rajab','Shaʿbān','Shahr Ramaḍān','Shawwāl','Dhul Qaʿdah','Dhul Ḥijjah'];
+const EVENTS=[[1,1,'Islamic New Year'],[1,10,'ʿĀshūrāʾ: martyrdom of Imām Ḥusayn (ʿa)'],[2,20,'Arbaʿīn of Imām Ḥusayn (ʿa)'],[2,28,'Passing of the Noble Prophet (ṣ) and martyrdom of Imām Ḥasan (ʿa)'],[3,17,'Birth of the Noble Prophet (ṣ) and Imām Jaʿfar aṣ-Ṣādiq (ʿa)'],[6,20,'Birth of Sayyidah Fāṭimah az-Zahrāʾ (ʿaf)'],[7,13,'Birth of Imām ʿAlī (ʿa)'],[7,27,'Biʿthah of the Noble Prophet (ṣ)'],[8,3,'Birth of Imām Ḥusayn (ʿa)'],[8,15,'Birth of Imām al-Mahdī (ʿaj)'],[9,1,'Start of the month of Ramaḍān'],[9,15,'Birth of Imām Ḥasan (ʿa)'],[9,21,'Martyrdom of Imām ʿAlī (ʿa)'],[9,23,'Laylatul Qadr (23rd night)'],[10,1,'Eidul Fiṭr'],[11,11,'Birth of Imām ʿAlī ar-Riḍā (ʿa)'],[12,9,'Day of ʿArafah'],[12,10,'Eidul Aḍḥā'],[12,18,'Eidul Ghadīr'],[12,24,'Eidul Mubāhalah']];
+
+/* ---- colour themes: bg panel ink mute tile acc line soft | sky1 sky2 bld gold glow ---- */
+const K=['bg','panel','ink','mute','tile','acc','line','soft','sky1','sky2','bld','gold','glow'];
+const P=(s)=>Object.fromEntries(s.split(' ').map((v,i)=>[K[i],v]));
+const THEMES={
+ tile:{name:'Turquoise tile',light:P('#f4f1ea #fffdf8 #0b2a33 #4d676d #17807d #b9502f #dcd5c7 #e7f2f0 #bfe3df #f4f1ea #2c5d63 #c9963a #fff0b8'),dark:P('#0b2a33 #0f3540 #f1ece2 #9fbcbf #4cc3bd #f0906f #1f4c57 #123f4a #04141a #0f4250 #03100f #d9a648 #ffd98a')},
+ emerald:{name:'Emerald',light:P('#f2f5ef #ffffff #0f2a1d #4f6658 #187b3e #a7741d #d5dfd3 #e3efe5 #cfe6d3 #f2f5ef #2d5a40 #c9963a #fff0b8'),dark:P('#0c1f16 #11291e #eef3ea #9fb8a8 #4fbf7d #e2b552 #1e3d2e #163527 #04100a #133a28 #030a06 #d9a648 #ffe08f')},
+ night:{name:'Night sky',light:P('#f1f0f7 #ffffff #1c1840 #5b5878 #4a45a8 #c2477a #dad8ea #e8e7f6 #d3d0ee #f1f0f7 #3b3770 #c9963a #fff0c4'),dark:P('#120f2a #1a1638 #efedfa #a5a2c6 #8f8af0 #f07aa8 #2b2752 #221e46 #050418 #221c52 #030212 #d9a648 #ffe3a0')},
+ rose:{name:'Rose',light:P('#f8f1f1 #ffffff #3a1420 #7a5a62 #a8325a #2f7f86 #ead9dc #f4e3e7 #f0d3da #f8f1f1 #6a2f42 #c9963a #fff1d6'),dark:P('#24101a #2e1522 #f8eef1 #c4a3ad #ec7fa3 #6fd0d3 #4a2536 #3a1a2a #10050b #42182c #0a0306 #e0ad55 #ffd9a8')},
+ sand:{name:'Desert sand',light:P('#f6efe2 #fffaf0 #2e2216 #76654f #a0612a #2d6f8c #e5d8c0 #efe3cc #f0d6aa #f6efe2 #6b4f2c #b8862e #fff3cf'),dark:P('#1d160e #271e13 #f5ecdc #bfae92 #e0a060 #7cc4e0 #3d3020 #33281a #0c0703 #43301a #070402 #e2b25c #ffdca0')},
+ mourning:{name:'Mourning',light:P('#efeceb #fbf9f8 #1c1414 #5e5252 #7a1f24 #8d6c1f #dcd4d2 #ebe2e0 #d4c2bd #efeceb #2e2020 #b8892f #f7d98c'),dark:P('#120c0d #1c1314 #f3ecea #b3a2a0 #d0525a #d9ab4f #33221f #2a1a1b #040202 #3d1416 #030101 #d4a24a #ffcf7a')}
+};
+/* Islamic month → [theme, scene] */
+const MONTHLY=[['mourning','karbala'],['mourning','karbala'],['emerald','madinah'],['sand','skyline'],['tile','skyline'],['night','skyline'],['tile','lanterns'],['tile','lanterns'],['night','lanterns'],['night','lanterns'],['night','mashhad'],['rose','kaabah']];
+/* the family's chosen photo for each Islamic month: [caption, focal point] */
+const PHOTOS=[['Shrine of Imām Ḥusayn (ʿa)','50% 35%'],['Karbalāʾ during Arbaʿīn','50% 35%'],['Masjid an-Nabawī','65% 50%'],['Shrine of al-ʿAskariyyayn (ʿapl), Sāmarrāʾ','60% 40%'],['Moraine Lake, Banff','50% 45%'],['Snow peaks at sunset','60% 40%'],['Under the sea','50% 40%'],['Masjid Jamkarān · photo: Mostafa Meraji, CC BY-SA 4.0','30% 50%'],['Lantern and crescent','60% 50%'],['Mount Sinai under the stars','50% 45%'],['Shrine of Imām ar-Riḍā (ʿa), Mashhad','35% 45%'],['Masjid al-Ḥarām','50% 60%']];
+const photoURL=m=>'bg/month-'+String(m).padStart(2,'0')+'.jpg';
+
+const store={get(k,d){try{const v=localStorage.getItem('mihrab.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mihrab.'+k,JSON.stringify(v))}catch(e){}}};
+let devTz='America/Toronto';try{devTz=Intl.DateTimeFormat().resolvedOptions().timeZone||devTz}catch(e){}
+const S=Object.assign({city:'Brampton NW',lat:43.745,lng:-79.8,tz:'America/Toronto',fmt:'12',adj:0,az:{imsak:false,fajr:true,dhuhr:true,maghrib:true},snd:'chime',sleep:30,mode:'auto',theme:'month',bgm:'scene',
+  sched:[{id:'ahd',name:'Duʿāʾ ʿAhd',rec:'',mode:'fajr',off:10,time:'06:30',days:[0,1,2,3,4,5,6],on:true}]},store.get('settings2',{}));
+if(!S.v3){S.bgm='cal';S.v3=1}
+const save=()=>store.set('settings2',S);
+let RECS=store.get('recs',[]),TABLES=store.get('tables',{});
+const loc=()=>{const c=CITIES.find(c=>c[0]===S.city);return c?{name:c[0],lat:c[1],lng:c[2],tz:c[3],table:c[4]}:{name:'Custom location',lat:+S.lat,lng:+S.lng,tz:S.tz||devTz}};
+
+/* ---- solar maths (PrayTimes.org, Jaʿfarī) for cities without a timetable ---- */
+const R=Math.PI/180,sin=d=>Math.sin(d*R),cos=d=>Math.cos(d*R),asin=x=>Math.asin(x)/R,acos=x=>Math.acos(x)/R,atan2=(y,x)=>Math.atan2(y,x)/R,fix=(a,b)=>{a=a-b*Math.floor(a/b);return a<0?a+b:a};
+function jdate(y,m,d){if(m<=2){y--;m+=12}const A=Math.floor(y/100),B=2-A+Math.floor(A/4);return Math.floor(365.25*(y+4716))+Math.floor(30.6001*(m+1))+d+B-1524.5}
+function sun(jd){const D=jd-2451545,g=fix(357.529+.98560028*D,360),q=fix(280.459+.98564736*D,360),L=fix(q+1.915*sin(g)+.02*sin(2*g),360),e=23.439-.00000036*D,RA=atan2(cos(e)*sin(L),cos(L))/15;return{decl:asin(sin(e)*sin(L)),eqt:q/15-fix(RA,24)}}
+function calc(y,m,d,lat,lng){
+  const jd=jdate(y,m,d)-lng/360,mid=t=>fix(12-sun(jd+t/24).eqt,24);
+  const ang=(a,t,ccw)=>{const s=sun(jd+t/24),T=acos((-sin(a)-sin(s.decl)*sin(lat))/(cos(s.decl)*cos(lat)))/15;return mid(t)+(ccw?-T:T)};
+  const h={fajr:ang(16,5,1),sunrise:ang(.833,6,1),dhuhr:mid(12),sunset:ang(.833,18,0),maghrib:ang(4,18,0)};
+  if(isNaN(h.fajr))h.fajr=h.sunrise-(h.sunrise+24-h.sunset)*16/60;
+  if(isNaN(h.maghrib))h.maghrib=h.sunset+(h.sunrise+24-h.sunset)*4/60;
+  const base=Date.UTC(y,m-1,d),o={};for(const k of['fajr','dhuhr','maghrib'])o[k]=new Date(base+(h[k]-lng/15)*36e5);return o;
+}
+
+/* ---- dates and zones ---- */
+function parts(date,tz,opt){const o={};try{for(const p of new Intl.DateTimeFormat('en-CA',{timeZone:tz,...opt}).formatToParts(date))o[p.type]=p.value}catch(e){}return o}
+const ymd=(d,tz)=>{const p=parts(d,tz,{year:'numeric',month:'numeric',day:'numeric'});return[+p.year,+p.month,+p.day]};
+const wday=(d,tz)=>['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(parts(d,tz,{weekday:'short'}).weekday);
+const offs=(t,tz)=>{const p=parts(new Date(t),tz,{year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',hourCycle:'h23'});return Date.UTC(+p.year,p.month-1,+p.day,+p.hour%24,+p.minute)-Math.floor(t/6e4)*6e4};
+function zoned(y,m,d,min,tz){const t=Date.UTC(y,m-1,d)+min*6e4,o1=offs(t,tz);let r=t-o1;const o2=offs(r,tz);if(o2!==o1)r=t-o2;return new Date(r)}
+function fmtT(d,tz){try{return new Intl.DateTimeFormat('en-US',{timeZone:tz,hour:'numeric',minute:'2-digit',hour12:S.fmt==='12'}).format(d)}catch(e){return'--:--'}}
+function hijri(d,tz){const x=new Date(d.getTime()+S.adj*864e5);try{const o={};for(const p of new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn',{timeZone:tz,day:'numeric',month:'numeric',year:'numeric'}).formatToParts(x))o[p.type]=p.value;return{d:parseInt(o.day),m:parseInt(o.month),y:parseInt(o.year)}}catch(e){return null}}
+const hstr=h=>h&&h.m?`${h.d} ${MONTHS[h.m-1]} ${h.y} AH`:'';
+
+function dayTimes(y,m,d,L){
+  if(!L.table){const t=calc(y,m,d,L.lat,L.lng);t.imsak=new Date(t.fajr-3e5);t.src='calc';return t}
+  const p=TABLES[y]&&TABLES[y][m+'-'+d];
+  if(p){return{imsak:zoned(y,m,d,p[0],L.tz),fajr:zoned(y,m,d,p[1],L.tz),dhuhr:zoned(y,m,d,p[2],L.tz),maghrib:zoned(y,m,d,p[3],L.tz),src:'pasted'}}
+  const doy=Math.round((Date.UTC(2026,m-1,m===2&&d===29?28:d)-Date.UTC(2026,0,1))/864e5),r=BRAMPTON[doy],base=Date.UTC(y,m-1,d)+5*36e5,t={fajr:new Date(base+r[0]*6e4),dhuhr:new Date(base+r[1]*6e4),maghrib:new Date(base+r[2]*6e4)};
+  t.imsak=new Date(t.fajr-3e5);t.src=y===2026?'built':'approx';return t;
+}
+
+/* ---- scenes ---- */
+function rnd(seed){return()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646}}
+function stars(n){const r=rnd(7);let s='';for(let i=0;i<n;i++)s+=`<circle cx="${(r()*1600).toFixed(0)}" cy="${(r()*520).toFixed(0)}" r="${(r()*1.6+.4).toFixed(1)}"/>`;return`<g fill="#fff" opacity="${STARS}">${s}</g>`}
+const moon=(x,y,r)=>`<mask id="mk"><circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/><circle cx="${x+r*.42}" cy="${y-r*.18}" r="${r*.86}" fill="#000"/></mask><circle cx="${x}" cy="${y}" r="${r}" fill="var(--glow)" mask="url(#mk)"/><circle cx="${x}" cy="${y}" r="${r*2.2}" fill="var(--glow)" opacity=".12" filter="url(#bl)"/>`;
+const dome=(cx,by,r,fill='var(--gold)')=>`<rect x="${cx-r*1.08}" y="${by-r*.55}" width="${r*2.16}" height="${r*.6}" fill="var(--bld)"/><path d="M${cx-r} ${by-r*.5}C${cx-r*1.15} ${by-r*1.6} ${cx-r*.25} ${by-r*1.7} ${cx} ${by-r*2.25}C${cx+r*.25} ${by-r*1.7} ${cx+r*1.15} ${by-r*1.6} ${cx+r} ${by-r*.5}Z" fill="${fill}"/><path d="M${cx-r*.55} ${by-r*.6}C${cx-r*.6} ${by-r*1.3} ${cx-r*.2} ${by-r*1.6} ${cx-r*.05} ${by-r*1.95}" stroke="#fff" stroke-opacity=".35" stroke-width="${r*.08}" fill="none"/><line x1="${cx}" y1="${by-r*2.25}" x2="${cx}" y2="${by-r*2.6}" stroke="${fill}" stroke-width="4"/><circle cx="${cx}" cy="${by-r*2.62}" r="5" fill="${fill}"/>`;
+const minaret=(x,by,h,w=22,cap='var(--gold)')=>`<rect x="${x-w/2}" y="${by-h}" width="${w}" height="${h}" fill="var(--bld)"/><rect x="${x-w*.85}" y="${by-h*.72}" width="${w*1.7}" height="8" fill="var(--bld)"/><rect x="${x-w*.75}" y="${by-h*.93}" width="${w*1.5}" height="7" fill="var(--bld)"/><rect x="${x-w*.4}" y="${by-h*.92}" width="${w*.8}" height="${h*.12}" fill="var(--glow)" opacity=".55"/><path d="M${x-w*.6} ${by-h}Q${x-w*.6} ${by-h-w*1.6} ${x} ${by-h-w*2.4}Q${x+w*.6} ${by-h-w*1.6} ${x+w*.6} ${by-h}Z" fill="${cap}"/>`;
+function block(x,y,w,h){let s=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--bld)"/>`;const n=Math.floor(w/46);for(let i=0;i<n;i++){const ax=x+(w-n*46)/2+i*46+12;s+=`<path d="M${ax} ${y+h-14}V${y+40}Q${ax+11} ${y+22} ${ax+22} ${y+40}V${y+h-14}Z" fill="var(--glow)" opacity=".5"/>`}return s}
+const palm=(x,by,h)=>`<path d="M${x} ${by}Q${x+8} ${by-h*.5} ${x+4} ${by-h}" stroke="var(--bld)" stroke-width="9" fill="none"/>`+[[-1,.2],[-1,-.25],[1,.2],[1,-.25],[0,-.6]].map(([s,k])=>`<path d="M${x+4} ${by-h}q${s*50} ${-30+k*60} ${s*95+(s?0:10)} ${20+k*50}q${-s*45} ${-30} ${-s*95-(s?0:10)} ${-20-k*50}Z" fill="var(--bld)"/>`).join('');
+const ground=y=>`<rect x="0" y="${y}" width="1600" height="${900-y}" fill="var(--bld)"/>`;
+function skylineSmall(){let s=ground(820);[[180,40],[420,55],[760,70],[1080,50],[1380,45]].forEach(([x,r])=>{s+=block(x-r*1.6,820-r*1.1,r*3.2,r*1.1)+dome(x,820-r*1.1,r)});[[260,190],[600,240],[940,260],[1240,200],[1500,170]].forEach(([x,h])=>s+=minaret(x,820,h,14));return s}
+const SCENES={
+ karbala:()=>ground(760)+palm(90,770,190)+palm(170,770,150)+palm(1470,770,180)+palm(1545,770,140)+block(280,590,520,175)+minaret(330,770,400)+minaret(750,770,400)+dome(540,595,95)+`<line x1="540" y1="350" x2="540" y2="300" stroke="var(--gold)" stroke-width="3"/><path d="M542 300h46l-10 13 10 13h-46z" fill="#111"/>`+block(1010,620,380,145)+minaret(1050,770,330,18)+minaret(1350,770,330,18)+dome(1200,625,76),
+ madinah:()=>ground(770)+palm(110,780,170)+palm(1490,780,170)+block(240,610,1120,165)+[300,520,1080,1300].map(x=>minaret(x,775,360,20,'var(--panel)')).join('')+dome(800,615,100,'#2e8b57')+dome(620,640,50,'var(--bld)')+dome(980,640,50,'var(--bld)'),
+ mashhad:()=>ground(770)+block(260,600,1080,175)+minaret(560,775,380)+minaret(1040,775,380)+`<path d="M640 775V560Q640 430 800 400Q960 430 960 560V775Z" fill="var(--gold)"/><path d="M670 775V570Q670 465 800 438Q930 465 930 570V775Z" fill="#2a6fb0"/><path d="M720 775V600Q720 520 800 495Q880 520 880 600V775Z" fill="var(--glow)" opacity=".55"/>`+dome(800,455,110),
+ kaabah:()=>{let s=`<path d="M0 560Q200 430 420 520T860 470T1300 520T1600 470V900H0Z" fill="var(--bld)" opacity=".45"/>`+block(0,600,1600,140)+`<ellipse cx="800" cy="840" rx="760" ry="130" fill="var(--glow)" opacity=".45"/>`;
+  const r=rnd(3);let back='',front='';for(let i=0;i<420;i++){const a=r()*Math.PI*2,k=.45+r()*.55,x=800+Math.cos(a)*560*k,y=812+Math.sin(a)*105*k,c=`<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(2.2+r()*1.6).toFixed(1)}" fill="var(--panel)" opacity=".85"/>`;Math.sin(a)<0?back+=c:front+=c}
+  return s+back+`<path d="M690 520L790 490H1010L910 520Z" fill="#2a2a2a"/><rect x="690" y="520" width="220" height="280" fill="#141414"/><path d="M910 520L1010 490V760L910 800Z" fill="#050505"/><rect x="690" y="562" width="220" height="24" fill="var(--gold)"/><path d="M910 562L1010 532V555L910 586Z" fill="var(--gold)" opacity=".85"/><rect x="722" y="650" width="46" height="104" rx="3" fill="var(--gold)"/>`+front},
+ lanterns:()=>{let s=skylineSmall();[[260,170],[470,280],[1130,230],[1330,130],[1500,300]].forEach(([x,l],i)=>{const y=l;s+=`<line x1="${x}" y1="0" x2="${x}" y2="${y}" stroke="var(--gold)" stroke-width="2"/><circle cx="${x}" cy="${y+45}" r="70" fill="var(--glow)" opacity=".18" filter="url(#bl)"/><path d="M${x-14} ${y}h28l12 18h-52z" fill="var(--gold)"/><path d="M${x-24} ${y+18}h48q6 30 0 60h-48q-6-30 0-60z" fill="var(--glow)" stroke="var(--gold)" stroke-width="4"/><path d="M${x} ${y+18}v60M${x-24} ${y+48}h48" stroke="var(--gold)" stroke-width="2.5"/><path d="M${x-20} ${y+78}h40l-8 14h-24z" fill="var(--gold)"/>`});return s},
+ skyline:()=>skylineSmall()
+};
+let STARS=0;
+function scene(name,pal,dk,sx=''){STARS=dk?.85:0;return(`<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sky1)"/><stop offset="1" stop-color="var(--sky2)"/></linearGradient><filter id="bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter></defs><rect width="1600" height="900" fill="url(#sk)"/>${stars(140)}${moon(1300,170,46)}${SCENES[name]()}</svg>`).replace(/var\(--(\w+)\)/g,(m,k)=>pal[k]||m).replace(/\b(mk|sk|bl)\b/g,'$1'+sx)}
+
+/* ---- storage for recordings and photos ---- */
+const dbp=new Promise((ok,no)=>{try{const r=indexedDB.open('mihrab',1);r.onupgradeneeded=()=>r.result.createObjectStore('a');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}});
+const idb=(mode,fn)=>dbp.then(d=>new Promise((ok,no)=>{const q=fn(d.transaction('a',mode).objectStore('a'));q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}));
+const iget=k=>idb('readonly',s=>s.get(k)).catch(()=>null),iput=(k,v)=>idb('readwrite',s=>s.put(v,k)),idel=k=>idb('readwrite',s=>s.delete(k)).catch(()=>{});
+const urls={};async function recURL(id){if(urls[id])return urls[id];const b=await iget('rec-'+id);return b?(urls[id]=URL.createObjectURL(b)):null}
+
+/* ---- theme + background ---- */
+const mq=matchMedia('(prefers-color-scheme: dark)');
+const isDark=()=>S.mode==='dark'||(S.mode==='auto'&&(document.documentElement.dataset.theme?document.documentElement.dataset.theme==='dark':mq.matches));
+let bgURL=null,bgKey='';
+async function applyTheme(){
+  const m=S._m||1,dk=isDark(),th=THEMES[S.theme==='month'?MONTHLY[m-1][0]:S.theme]||THEMES.tile,pal=th[dk?'dark':'light'],st=document.documentElement.style;
+  for(const k of K)st.setProperty('--'+k,pal[k]);st.setProperty('--stars',dk?'.85':'0');st.colorScheme=dk?'dark':'light';
+  const bg=$('#bg');let key=S.bgm+m;
+  if(S.bgm==='photo'){const b=(await iget('bg-'+m))||(await iget('bg-0'));if(b){key+='p'+b.size;if(key!==bgKey){if(bgURL)URL.revokeObjectURL(bgURL);bgURL=URL.createObjectURL(b);bg.className='bg photo';bg.innerHTML=`<img alt="" src="${bgURL}">`}bgKey=key;return}}
+  if(S.bgm==='plain'){bg.className='bg plain';bg.innerHTML='';bgKey=key;return}
+  if(S.bgm==='cal'||S.bgm==='photo'){bg.className='bg photo';bg.innerHTML=`<img alt="" src="${photoURL(m)}" style="object-position:${PHOTOS[m-1][1]}">`;bgKey=key;return}
+  bg.className='bg';bg.innerHTML=scene(MONTHLY[m-1][1],pal,dk);bgKey=key;
+}
+mq.addEventListener('change',applyTheme);
+new MutationObserver(applyTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+/* ---- day state ---- */
+let T=null,TT=null,dayKey='',upcoming=[],fired=store.get('fired',{});
+function recompute(now){
+  const L=loc(),[y,m,d]=ymd(now,L.tz);
+  T=dayTimes(y,m,d,L);
+  const[y2,m2,d2]=ymd(new Date(Date.UTC(y,m-1,d)+36e5*36),L.tz);TT=dayTimes(y2,m2,d2,L);
+  dayKey=`${y}-${m}-${d}`;
+  for(const k in fired)if(!k.startsWith(dayKey))delete fired[k];
+  const h=hijri(now,L.tz),pm=/^#month-(\d{1,2})$/.exec(location.hash);S._real=h&&h.m||1;S._m=pm?Math.min(12,Math.max(1,+pm[1])):S._real;const pv=pm&&S._m!==S._real;$('#prev').hidden=!pv;if(pv)$('#prevT').textContent='Previewing the '+MONTHS[S._m-1]+' background';
+  upcoming=[];
+  for(let i=0;i<400&&upcoming.length<10;i++){const dt=new Date(now.getTime()+i*864e5),hh=hijri(dt,L.tz);if(!hh)break;for(const e of EVENTS)if(e[0]===hh.m&&e[1]===hh.d)upcoming.push({i,t:e[2],h:hh,dt})}
+  renderList(now);renderOcc(L);applyTheme();renderTT();
+}
+function renderList(now){
+  const L=loc();let nxt=ROWS.map(r=>r[0]).find(k=>T[k]>now);
+  $('#list').innerHTML=ROWS.map(([k,n])=>`<li class="${k===nxt?'on ':''}${T[k]<=now?'past':''}"><span class="nm">${n}</span><span class="tm">${fmtT(T[k],L.tz)}</span>${S.az[k]?'<svg class="bell" viewBox="0 0 24 24" aria-label="Alert on"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.4-2h-4.8a2.5 2.5 0 0 0 2.4 2Zm7-6V11a7 7 0 0 0-5.5-6.8V3.5a1.5 1.5 0 0 0-3 0v.7A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg>':'<span></span>'}</li>`).join('');
+}
+function inDays(n){
+  const pl=(v,w)=>v+' '+w+(v===1?'':'s');let mo=0,wk,d=n;
+  if(n>=60){mo=Math.floor(n/30);d=n%30}
+  wk=Math.floor(d/7);d=d%7;
+  const parts=[mo&&pl(mo,'month'),wk&&pl(wk,'week'),d&&pl(d,'day')].filter(Boolean).slice(0,2);
+  return (mo?'in about ':'in ')+parts.join(' and ');
+}
+function renderOcc(L){
+  const u=upcoming;
+  $('#occ').innerHTML=u.filter(e=>e.i<=1).map(e=>(e.i?'Tomorrow: ':'Today: ')+'<b>'+esc(e.t)+'</b>').join('<br>');
+  $('#olist').innerHTML=u.map(e=>`<li class="${e.i===0?'today':''}"><span class="t">${e.t}</span><span class="d">${hstr(e.h)} · ${new Intl.DateTimeFormat('en-GB',{timeZone:L.tz,weekday:'short',day:'numeric',month:'short',year:'numeric'}).format(e.dt)}</span><span class="c">${e.i===0?'Today':e.i===1?'Tomorrow':inDays(e.i)}</span></li>`).join('')||'<li class="muted">No dates found. This browser may not support the Hijrī calendar.</li>';
+}
+
+/* ---- schedules ---- */
+function schedAt(s,times,y,m,d,tz){if(s.mode==='time'){const[h,mi]=(s.time||'00:00').split(':').map(Number);return zoned(y,m,d,h*60+mi,tz)}return new Date(times[s.mode].getTime()+(+s.off||0)*6e4)}
+function nextSched(now){
+  const L=loc(),[y,m,d]=ymd(now,L.tz),tm=new Date(Date.UTC(y,m-1,d)+36e5*36),[y2,m2,d2]=ymd(tm,L.tz);let best=null;
+  for(const s of S.sched){if(!s.on||!s.rec)continue;for(const[tt,Y,M,D,dt]of[[T,y,m,d,now],[TT,y2,m2,d2,tm]]){if(!s.days.includes(wday(dt,L.tz)))continue;const at=schedAt(s,tt,Y,M,D,L.tz);if(at>now&&(!best||at<best.at))best={s,at,tom:dt===tm};}}
+  return best;
+}
+
+/* ---- sound ---- */
+let ctx=null,audio=new Audio();
+function unlock(){if(!ctx){try{ctx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ctx&&ctx.state==='suspended')ctx.resume().catch(()=>{});$('#soundHint').textContent=''}
+document.addEventListener('pointerdown',unlock,{passive:true});
+function chime(){if(!ctx)return;const t0=ctx.currentTime;[[0,523.25],[1.4,659.25],[2.8,783.99],[5,659.25],[6.4,523.25]].forEach(([dt,f])=>[1,2.01,3.02].forEach((h,j)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f*h;g.gain.setValueAtTime(0,t0+dt);g.gain.linearRampToValueAtTime(.22/(j+1),t0+dt+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+dt+3.2);o.connect(g).connect(ctx.destination);o.start(t0+dt);o.stop(t0+dt+3.3)}))}
+const AZT={fajr:['صَلَاةُ الْفَجْرِ','Ṣalātul Fajr'],dhuhr:['صَلَاةُ الظُّهْرِ','Ṣalātuẓ Ẓuhr'],maghrib:['صَلَاةُ الْمَغْرِبِ','Ṣalātul Maghrib'],imsak:['الْإِمْسَاكُ','Imsāk · Fajr in 5 minutes'],test:['الْأَذَانُ','Adhān test']};
+let closeT=0,dua=new Audio();
+function closeAdhan(){$('#play').classList.remove('open');document.body.classList.remove('adhan');clearTimeout(closeT);if(typeof armSleep==='function')armSleep()}
+function stopSound(){audio.pause();if(ctx){ctx.close().catch(()=>{});ctx=null;unlock()}closeAdhan()}
+async function playAdhan(k){
+  if(!dua.paused){dua.pause();setPP()}
+  const[a,t]=AZT[k];$('#plA').textContent=a;$('#plT').textContent=t;
+  closeP();wake();document.body.classList.add('adhan');$('#play').classList.add('open');
+  const src=k==='imsak'?'chime':S.snd,u=src!=='chime'?await recURL(src):null;
+  clearTimeout(closeT);closeT=setTimeout(closeAdhan,u?30*6e4:9e3);
+  if(u){audio.src=u;audio.onended=closeAdhan;audio.play().catch(()=>{toast('Tap the screen once so recordings can play.');chime()})}else chime();
+}
+const setPP=()=>{const b=$('#npPP');b.innerHTML=ic(dua.paused?'play':'pause');b.setAttribute('aria-label',dua.paused?'Play':'Pause')};
+async function playRec(id,name){
+  const u=await recURL(id);if(!u){toast('That recording could not be found on this device.');return}
+  $('#npName').textContent=name;$('#np').hidden=false;dua.src=u;
+  dua.play().then(setPP).catch(()=>{setPP();toast('Tap the screen once so recordings can play, then press play.')});
+}
+dua.addEventListener('timeupdate',()=>{$('#npProg').style.width=(dua.duration?dua.currentTime/dua.duration*100:0)+'%'});
+dua.addEventListener('ended',()=>{$('#np').hidden=true;setPP()});
+dua.addEventListener('pause',setPP);dua.addEventListener('play',setPP);
+$('#npPP').onclick=()=>{unlock();dua.paused?dua.play().catch(()=>{}):dua.pause()};
+$('#npRw').onclick=()=>{dua.currentTime=Math.max(0,dua.currentTime-10)};
+$('#npX').onclick=()=>{dua.pause();$('#np').hidden=true};
+$('#plStop').onclick=stopSound;
+$('#test').onclick=()=>{unlock();playAdhan('test')};$('#stopT').onclick=()=>{stopSound();dua.pause();$('#np').hidden=true};
+
+/* ---- screen sleep ---- */
+const sleepEl=$('#sleep');let idleT=0,wl=null;
+const busy=()=>$('#play').classList.contains('open')||!dua.paused;
+function armSleep(){clearTimeout(idleT);if(S.sleep>0)idleT=setTimeout(()=>{if(busy())return armSleep();sleepEl.classList.add('on')},S.sleep*1000)}
+function wake(){sleepEl.classList.remove('on');armSleep()}
+async function keepAwake(){try{if(!wl||wl.released)wl=await navigator.wakeLock.request('screen')}catch(e){}}
+sleepEl.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();wake();keepAwake()},true);
+sleepEl.addEventListener('click',e=>{e.preventDefault();e.stopPropagation()},true);
+['pointerdown','keydown','wheel'].forEach(ev=>document.addEventListener(ev,()=>{if(!sleepEl.classList.contains('on'))armSleep()},{passive:true}));
+document.addEventListener('pointerdown',keepAwake,{once:true});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake()});
+dua.addEventListener('play',wake);dua.addEventListener('pause',armSleep);dua.addEventListener('ended',armSleep);
+/* ---- tick ---- */
+function tick(){
+  const now=new Date(),L=loc(),[y,m,d]=ymd(now,L.tz);
+  if(`${y}-${m}-${d}`!==dayKey)recompute(now);
+  const t=fmtT(now,L.tz),ap=t.match(/\s?(AM|PM)$/);
+  $('#clock').innerHTML=(ap?t.replace(ap[0],''):t)+(ap?`<small>${ap[1]}</small>`:'');
+  {const g=parts(now,L.tz,{weekday:'long',day:'numeric',month:'long',year:'numeric'}),dn=+g.day,sf=dn%100>=11&&dn%100<=13?'th':['th','st','nd','rd'][dn%10]||'th';$('#greg').innerHTML=`${esc(g.weekday)}, ${esc(g.month)} ${dn}<sup>${sf}</sup> ${esc(g.year)}`}
+  $('#hijri').textContent=hstr(hijri(now,L.tz));
+  const ns=nextSched(now);$('#schedNote').innerHTML=ns?`Scheduled: <b>${esc(ns.s.name)}</b> at ${fmtT(ns.at,L.tz)}${ns.tom?' tomorrow':''}`:'';
+  for(const k of ROWS.map(r=>r[0])){const key=dayKey+k,dt=now-T[k];if(S.az[k]&&dt>=0&&dt<9e4&&!fired[key]){fired[key]=1;store.set('fired',fired);playAdhan(k);renderList(now)}}
+  for(const sc of S.sched){if(!sc.on||!sc.rec||!sc.days.includes(wday(now,L.tz)))continue;const key=dayKey+'s'+sc.id,dt=now-schedAt(sc,T,y,m,d,L.tz);if(dt>=0&&dt<9e4&&!fired[key]){fired[key]=1;store.set('fired',fired);playRec(sc.rec,sc.name)}}
+  if(now.getSeconds()===0)renderList(now);
+}
+
+/* ---- panels ---- */
+let lastFocus=null;
+const openP=id=>{lastFocus=document.activeElement;$('#'+id).classList.add('open');$('#'+id+' .x').focus()};
+const closeP=()=>{$$('.sheet.open').forEach(s=>s.classList.remove('open'));lastFocus&&lastFocus.focus()};
+$$('[data-open]').forEach(b=>b.onclick=()=>openP(b.dataset.open));
+$$('[data-close]').forEach(b=>b.onclick=closeP);
+$$('.sheet').forEach(s=>s.addEventListener('click',e=>{if(e.target===s)closeP()}));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeP()});
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',5000)}
+$('#fs').onclick=async()=>{unlock();try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){toast('Full screen is blocked in this view. Open the page on its own, or use the tablet browser’s “Add to Home Screen”.')}try{await navigator.wakeLock.request('screen')}catch(e){}};
+
+/* ---- schedule UI ---- */
+const recOpts=(sel,chime)=>(chime?`<option value="chime"${sel==='chime'?' selected':''}>Gentle chime</option>`:`<option value="">Choose a recording…</option>`)+RECS.map(r=>`<option value="${esc(r.id)}"${r.id===sel?' selected':''}>${esc(r.name)}</option>`).join('');
+function renderSched(){
+  $('#slist').innerHTML=S.sched.map((s,i)=>`<div class="sc${s.on&&s.rec?'':' off'}" data-i="${i}">
+   <div class="hd"><input type="text" data-k="name" value="${esc(s.name)}" aria-label="Name"><label class="sw"><input type="checkbox" data-k="on"${s.on?' checked':''}> On</label></div>
+   <label class="f">Recording</label><select data-k="rec">${recOpts(s.rec)}</select>
+   <div class="g2"><div><label class="f">When</label><select data-k="mode">${[['time','At a set time'],['imsak','After Imsāk'],['fajr','After Fajr'],['dhuhr','After Ẓuhr'],['maghrib','After Maghrib']].map(([v,n])=>`<option value="${v}"${s.mode===v?' selected':''}>${n}</option>`).join('')}</select></div>
+   <div>${s.mode==='time'?`<label class="f">Time</label><input type="time" data-k="time" value="${esc(s.time)}">`:`<label class="f">Minutes after</label><input type="number" min="0" max="240" data-k="off" value="${+s.off||0}">`}</div></div>
+   <label class="f">Days</label><div class="days">${['S','M','T','W','T','F','S'].map((n,d)=>`<button data-day="${d}" aria-pressed="${s.days.includes(d)}" aria-label="${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d]}">${n}</button>`).join('')}</div>
+   <div class="btns"><button class="btn" data-act="play">${ic('play')}Play now</button><button class="btn" data-act="del">${ic('trash')}Delete</button></div>
+   ${s.rec?'':'<div class="msg">Add a recording below, then choose it here to switch this on.</div>'}</div>`).join('');
+  $('#recList').innerHTML=RECS.length?RECS.map(r=>`<div class="rec"><span>${esc(r.name)}</span><button class="btn" data-play="${esc(r.id)}">${ic('play')}Play</button><button class="btn" data-rdel="${esc(r.id)}">${ic('trash')}Remove</button></div>`).join(''):'<p class="muted">No recordings yet.</p>';
+  $('#sSnd').innerHTML=recOpts(S.snd,1);
+}
+$('#slist').addEventListener('change',e=>{const c=e.target.closest('.sc'),k=e.target.dataset.k;if(!c||!k)return;const s=S.sched[c.dataset.i];s[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;save();if(k==='mode'||k==='rec'||k==='on')renderSched()});
+$('#slist').addEventListener('click',e=>{const c=e.target.closest('.sc');if(!c)return;const s=S.sched[c.dataset.i],b=e.target.closest('button');if(!b)return;
+  if(b.dataset.day){const d=+b.dataset.day;s.days=s.days.includes(d)?s.days.filter(x=>x!==d):[...s.days,d].sort();save();renderSched()}
+  if(b.dataset.act==='play'){unlock();s.rec?playRec(s.rec,s.name):toast('Choose a recording first.')}
+  if(b.dataset.act==='del'){S.sched.splice(c.dataset.i,1);save();renderSched()}});
+$('#sAdd').onclick=()=>{S.sched.push({id:Date.now().toString(36),name:'New recording',rec:'',mode:'time',off:0,time:'20:00',days:[0,1,2,3,4,5,6],on:true});save();renderSched()};
+$('#recUp').addEventListener('change',async e=>{for(const f of e.target.files){const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);try{await iput('rec-'+id,f);RECS.push({id,name:f.name.replace(/\.[^.]+$/,'')});const s=S.sched.find(s=>!s.rec);if(s&&RECS.length===1){s.rec=id;save()}}catch(err){toast('This browser could not save '+f.name+'.')}}store.set('recs',RECS);e.target.value='';renderSched()});
+$('#recList').addEventListener('click',async e=>{const bt=e.target.closest('button');if(!bt)return;const p=bt.dataset.play,r=bt.dataset.rdel;if(p){unlock();playRec(p,RECS.find(x=>x.id===p).name)}if(r){RECS=RECS.filter(x=>x.id!==r);store.set('recs',RECS);await idel('rec-'+r);S.sched.forEach(s=>{if(s.rec===r)s.rec=''});if(S.snd===r)S.snd='chime';save();renderSched()}});
+
+/* ---- timetable paste ---- */
+const MO=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+function parseTable(txt){
+  const out={};let n=0;
+  for(const line of txt.split(/\n/)){
+    let m=line.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2})\b(?!:)/i),mo,dd;
+    if(m){mo=MO.indexOf(m[1].toLowerCase())+1;dd=+m[2]}else{m=line.match(/\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/i);if(!m)continue;mo=MO.indexOf(m[2].toLowerCase())+1;dd=+m[1]}
+    const t=[...line.slice(line.indexOf(m[0])+m[0].length).matchAll(/\b(\d{1,2}):(\d{2})\b/g)].map(x=>[+x[1],+x[2]]);
+    const idx=t.length>=6?[0,1,3,5]:t.length===4?[0,1,2,3]:null;if(!idx)continue;
+    const v=idx.map((j,k)=>{let[h,mi]=t[j];if(k===2&&h<11)h+=12;if(k===3&&h<12)h+=12;return h*60+mi});
+    out[mo+'-'+dd]=v;n++;
+  }
+  return{out,n};
+}
+function renderTT(){
+  const L=loc(),yr=+ymd(new Date(),L.tz)[0];$('#ttBox').hidden=!L.table;
+  $('#ttState').textContent=TABLES[yr]?`Using the ${yr} table you added.`:yr===2026?'Using the 2026 table built into the app.':`No ${yr} table yet, so the 2026 table is being used. Paste this year's table below.`;
+  $('#ttYears').innerHTML=Object.keys(TABLES).map(y=>`<div class="rec"><span>${esc(y)} table · ${Object.keys(TABLES[y]).length} days</span><button class="btn" data-ty="${esc(y)}">${ic('trash')}Remove</button></div>`).join('');
+}
+$('#ttSave').onclick=()=>{const y=+$('#ttYear').value,{out,n}=parseTable($('#ttText').value);
+  if(!y||y<2020||y>2100){$('#ttMsg').textContent='Enter the year the table is for.';return}
+  if(n<28){$('#ttMsg').textContent=`Only ${n} days could be read. Copy the whole table from the year view and try again.`;return}
+  TABLES[y]=Object.assign(TABLES[y]||{},out);store.set('tables',TABLES);const L=loc(),k='12-6',p=out['1-1'];
+  $('#ttMsg').textContent=`Saved ${n} days for ${y}.`+(p?` 1 January: Imsāk ${Math.floor(p[0]/60)}:${String(p[0]%60).padStart(2,'0')}, Fajr ${Math.floor(p[1]/60)}:${String(p[1]%60).padStart(2,'0')}, Ẓuhr ${Math.floor(p[2]/60)}:${String(p[2]%60).padStart(2,'0')}, Maghrib ${Math.floor(p[3]/60)}:${String(p[3]%60).padStart(2,'0')}. Please compare with the site.`:'');
+  $('#ttText').value='';recompute(new Date());tick()};
+$('#ttYears').addEventListener('click',e=>{const y=(e.target.closest('button')||{}).dataset?.ty;if(y){delete TABLES[y];store.set('tables',TABLES);recompute(new Date());tick()}});
+
+/* ---- gallery ---- */
+const SCN={karbala:'Shrines of Karbalāʾ',madinah:'Green dome of Madīnah',mashhad:'Golden dome of Mashhad',kaabah:'The Kaʿbah in Ḥajj season',lanterns:'Lanterns and crescent',skyline:'Domes and minarets'};
+async function renderGal(){
+  const dk=isDark(),cur=+((/^#month-(\d+)$/.exec(location.hash)||[])[1]||S._m);
+  $('#gal').innerHTML=MONTHS.map((n,i)=>{const[th,sc]=MONTHLY[i],t=S.theme==='month'?th:S.theme,pal=(THEMES[t]||THEMES.tile)[dk?'dark':'light'];const ph=S.bgm==='cal'||S.bgm==='photo';return`<button data-gm="${i+1}" class="${i+1===cur?'cur':''}"><span class="th" id="gth${i+1}">${ph?`<img alt="" src="${photoURL(i+1)}" style="object-position:${PHOTOS[i][1]}">`:scene(sc,pal,dk,'g'+(i+1))}</span><span class="cap"><b>${n}</b><span id="gcap${i+1}">${ph?PHOTOS[i][0]:SCN[sc]} · ${THEMES[t].name}</span></span></button>`}).join('');
+  if(S.bgm==='photo')for(let m=1;m<=12;m++){const b=await iget('bg-'+m);if(b){$('#gth'+m).innerHTML=`<img alt="" src="${URL.createObjectURL(b)}">`;$('#gcap'+m).textContent='Your photo'}}
+}
+document.querySelector('[data-open="gallery"]').addEventListener('click',renderGal);
+$('#gal').addEventListener('click',e=>{const b=e.target.closest('[data-gm]');if(!b)return;const m=+b.dataset.gm;closeP();location.hash=m===S._real?'':'month-'+m});
+$('#prevX').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);recompute(new Date());tick()};
+
+/* ---- settings ---- */
+$('#sCity').innerHTML=CITIES.map(c=>`<option>${c[0]}</option>`).join('')+'<option value="custom">Custom location…</option>';
+$('#sTheme').innerHTML='<option value="month">Change with the month</option>'+Object.entries(THEMES).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');
+$('#pMonth').innerHTML='<option value="0">Every month (when none is set)</option>'+MONTHS.map((n,i)=>`<option value="${i+1}">${n}</option>`).join('');
+$('#sAz').innerHTML=ROWS.map(([k,n])=>`<label class="chk"><input type="checkbox" data-az="${k}"> ${k==='imsak'?'Imsāk reminder (chime)':n}</label>`).join('');
+function fillS(){
+  $('#sCity').value=CITIES.some(c=>c[0]===S.city)?S.city:'custom';$('#custom').hidden=$('#sCity').value!=='custom';
+  $('#sLat').value=S.lat;$('#sLng').value=S.lng;$('#sTz').value=S.tz;$('#sFmt').value=S.fmt;$('#sSleep').value=S.sleep||0;$('#sAdj').value=S.adj;
+  $('#sMode').value=S.mode;$('#sTheme').value=S.theme;$('#sBg').value=S.bgm;$('#pMonth').value=S._m||1;
+  const L=loc(),[y,mo]=ymd(new Date(),L.tz);$('#ttYear').value=mo===12?y+1:y;
+  $$('[data-az]').forEach(c=>c.checked=!!S.az[c.dataset.az]);
+}
+function applyS(){
+  const c=$('#sCity').value;S.city=c;$('#custom').hidden=c!=='custom';
+  S.lat=+$('#sLat').value||0;S.lng=+$('#sLng').value||0;
+  const tz=$('#sTz').value.trim();try{new Intl.DateTimeFormat('en',{timeZone:tz});S.tz=tz}catch(e){if(tz)toast('That time zone was not recognised. Try a name like America/Toronto.')}
+  S.fmt=$('#sFmt').value;S.sleep=+$('#sSleep').value;S.adj=+$('#sAdj').value;S.snd=$('#sSnd').value;S.mode=$('#sMode').value;S.theme=$('#sTheme').value;S.bgm=$('#sBg').value;
+  $$('[data-az]').forEach(x=>S.az[x.dataset.az]=x.checked);
+  save();recompute(new Date());tick();
+}
+$$('#settings select:not(#pMonth),#settings input:not([type=file]):not(#ttYear),#azBox select,#azBox input').forEach(el=>el.addEventListener('change',applyS));
+$('#pFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const m=+$('#pMonth').value;try{await iput('bg-'+m,f);S.bgm='photo';$('#sBg').value='photo';save();bgKey='';applyTheme();$('#pMsg').textContent=`Photo saved for ${m?MONTHS[m-1]:'every month'}.`}catch(err){$('#pMsg').textContent='This browser could not save the photo.'}e.target.value=''});
+$('#pDel').onclick=async()=>{const m=+$('#pMonth').value;await idel('bg-'+m);bgKey='';applyTheme();$('#pMsg').textContent=`Photo removed for ${m?MONTHS[m-1]:'every month'}.`};
+
+recompute(new Date());fillS();renderSched();fillS();tick();
+addEventListener('hashchange',()=>{recompute(new Date());tick()});
+setInterval(tick,1000);armSleep();
+}
+</script>
+</body>
+</html>

@@ -373,7 +373,7 @@ async function applyTheme(){
   const bg=$('#bg');let key=S.bgm+m;
   if(S.bgm==='photo'){const b=(await iget('bg-'+m))||(await iget('bg-0'));if(b){key+='p'+b.size;if(key!==bgKey){if(bgURL)URL.revokeObjectURL(bgURL);bgURL=URL.createObjectURL(b);bg.className='bg photo';bg.innerHTML=`<img alt="" src="${bgURL}">`}bgKey=key;return}}
   if(S.bgm==='plain'){bg.className='bg plain';bg.innerHTML='';bgKey=key;return}
-  if(S.bgm==='cal'||S.bgm==='photo'){bg.className='bg photo';bg.innerHTML=`<img alt="" src="${photoURL(m)}" style="object-position:${PHOTOS[m-1][1]}">`;bgKey=key;return}
+  if(S.bgm==='cal'||S.bgm==='photo'){bg.className='bg photo';bg.innerHTML=`<img alt="" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('/bg/','/')}" src="${photoURL(m)}" style="object-position:${PHOTOS[m-1][1]}">`;bgKey=key;return}
   bg.className='bg';bg.innerHTML=scene(MONTHLY[m-1][1],pal,dk);bgKey=key;
 }
 mq.addEventListener('change',applyTheme);
@@ -540,7 +540,7 @@ $('#ttYears').addEventListener('click',e=>{const y=(e.target.closest('button')||
 const SCN={karbala:'Shrines of Karbalāʾ',madinah:'Green dome of Madīnah',mashhad:'Golden dome of Mashhad',kaabah:'The Kaʿbah in Ḥajj season',lanterns:'Lanterns and crescent',skyline:'Domes and minarets'};
 async function renderGal(){
   const dk=isDark(),cur=+((/^#month-(\d+)$/.exec(location.hash)||[])[1]||S._m);
-  $('#gal').innerHTML=MONTHS.map((n,i)=>{const[th,sc]=MONTHLY[i],t=S.theme==='month'?th:S.theme,pal=(THEMES[t]||THEMES.tile)[dk?'dark':'light'];const ph=S.bgm==='cal'||S.bgm==='photo';return`<button data-gm="${i+1}" class="${i+1===cur?'cur':''}"><span class="th" id="gth${i+1}">${ph?`<img alt="" src="${photoURL(i+1)}" style="object-position:${PHOTOS[i][1]}">`:scene(sc,pal,dk,'g'+(i+1))}</span><span class="cap"><b>${n}</b><span id="gcap${i+1}">${ph?PHOTOS[i][0]:SCN[sc]} · ${THEMES[t].name}</span></span></button>`}).join('');
+  $('#gal').innerHTML=MONTHS.map((n,i)=>{const[th,sc]=MONTHLY[i],t=S.theme==='month'?th:S.theme,pal=(THEMES[t]||THEMES.tile)[dk?'dark':'light'];const ph=S.bgm==='cal'||S.bgm==='photo';return`<button data-gm="${i+1}" class="${i+1===cur?'cur':''}"><span class="th" id="gth${i+1}">${ph?`<img alt="" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('/bg/','/')}" src="${photoURL(i+1)}" style="object-position:${PHOTOS[i][1]}">`:scene(sc,pal,dk,'g'+(i+1))}</span><span class="cap"><b>${n}</b><span id="gcap${i+1}">${ph?PHOTOS[i][0]:SCN[sc]} · ${THEMES[t].name}</span></span></button>`}).join('');
   if(S.bgm==='photo')for(let m=1;m<=12;m++){const b=await iget('bg-'+m);if(b){$('#gth'+m).innerHTML=`<img alt="" src="${URL.createObjectURL(b)}">`;$('#gcap'+m).textContent='Your photo'}}
 }
 document.querySelector('[data-open="gallery"]').addEventListener('click',renderGal);

@@ -103,6 +103,12 @@ jobs:
               <uses-permission android:name="android.permission.INTERNET" />
               <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
               <uses-permission android:name="android.permission.WAKE_LOCK" />
+              <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+              <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+              <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+              <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
               <queries>
                   <package android:name="com.mcu.reolink" />
               </queries>
@@ -127,56 +133,493 @@ jobs:
                       android:name=".CameraActivity"
                       android:exported="false"
                       android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density" />
+                  <receiver android:name=".AlarmReceiver" android:exported="false" />
+                  <receiver android:name=".BootReceiver" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.BOOT_COMPLETED" />
+                          <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                      </intent-filter>
+                  </receiver>
               </application>
           </manifest>
           MIHRAB_EOF
-          mkdir -p "$(dirname 'app/src/main/res/values/strings.xml')"
-          cat > 'app/src/main/res/values/strings.xml' <<'MIHRAB_EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <string name="app_name">Mihrab Clock</string>
-          </resources>
+          mkdir -p "$(dirname 'app/src/main/java/com/krj786/mihrabclock/AlarmReceiver.java')"
+          cat > 'app/src/main/java/com/krj786/mihrabclock/AlarmReceiver.java' <<'MIHRAB_EOF'
+          package com.krj786.mihrabclock;
+
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+
+          import org.json.JSONObject;
+
+          /** Fires shortly before an adhān or duʿā: wake the clock, then set the alarm after it. */
+          public class AlarmReceiver extends BroadcastReceiver {
+              @Override
+              public void onReceive(Context c, Intent intent) {
+                  long now = System.currentTimeMillis();
+                  String label = "";
+                  // the event this alarm was for is the earliest one within the next couple of minutes
+                  try {
+                      org.json.JSONArray a = new org.json.JSONArray(Alarms.prefs(c).getString("list", "[]"));
+                      long best = Long.MAX_VALUE;
+                      for (int i = 0; i < a.length(); i++) {
+                          JSONObject o = a.getJSONObject(i);
+                          long at = o.optLong("at", 0);
+                          if (at >= now - 60 * 1000 && at <= now + 3 * 60 * 1000 && at < best) {
+                              best = at;
+                              label = o.optString("label", "");
+                          }
+                      }
+                  } catch (Exception ignored) { }
+                  Alarms.wake(c, label);
+                  Alarms.scheduleNext(c);
+              }
+          }
           MIHRAB_EOF
-          mkdir -p "$(dirname 'app/src/main/res/values/styles.xml')"
-          cat > 'app/src/main/res/values/styles.xml' <<'MIHRAB_EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
-                  <item name="android:windowBackground">@android:color/black</item>
-                  <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
-              </style>
-          </resources>
+          mkdir -p "$(dirname 'app/src/main/java/com/krj786/mihrabclock/Alarms.java')"
+          cat > 'app/src/main/java/com/krj786/mihrabclock/Alarms.java' <<'MIHRAB_EOF'
+          package com.krj786.mihrabclock;
+
+          import android.app.AlarmManager;
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.os.Build;
+          import android.os.PowerManager;
+
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
+          /** Wakes the tablet shortly before each adhān or scheduled duʿā. The clock page
+           *  sends the list of times; we keep it and always set one alarm for the next one. */
+          final class Alarms {
+              static final long LEAD_MS = 30 * 1000;          // turn the screen on 30 s early
+              static final String CHANNEL = "wake";
+              static final int NOTE_ID = 1;
+
+              private Alarms() { }
+
+              static SharedPreferences prefs(Context c) {
+                  return c.getSharedPreferences("alarms", Context.MODE_PRIVATE);
+              }
+
+              /** json: [{"at": epochMillis, "label": "Maghrib"}, …] */
+              static void save(Context c, String json) {
+                  prefs(c).edit().putString("list", json).apply();
+                  scheduleNext(c);
+              }
+
+              /** Next event still in the future, or null. */
+              static JSONObject next(Context c) {
+                  long now = System.currentTimeMillis();
+                  JSONObject best = null;
+                  try {
+                      JSONArray a = new JSONArray(prefs(c).getString("list", "[]"));
+                      for (int i = 0; i < a.length(); i++) {
+                          JSONObject o = a.getJSONObject(i);
+                          long at = o.optLong("at", 0);
+                          if (at - LEAD_MS > now + 1000 && (best == null || at < best.optLong("at"))) best = o;
+                      }
+                  } catch (Exception ignored) { }
+                  return best;
+              }
+
+              static boolean exactAllowed(Context c) {
+                  AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+                  return Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
+              }
+
+              static boolean batteryUnrestricted(Context c) {
+                  PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
+                  return pm != null && pm.isIgnoringBatteryOptimizations(c.getPackageName());
+              }
+
+              static boolean notificationsOn(Context c) {
+                  NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+                  return nm != null && nm.areNotificationsEnabled();
+              }
+
+              private static PendingIntent firePI(Context c) {
+                  Intent i = new Intent(c, AlarmReceiver.class);
+                  return PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+              }
+
+              static PendingIntent openPI(Context c) {
+                  Intent i = new Intent(c, MainActivity.class);
+                  i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                  i.putExtra("wake", true);
+                  return PendingIntent.getActivity(c, 1, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+              }
+
+              static void scheduleNext(Context c) {
+                  AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+                  PendingIntent fire = firePI(c);
+                  am.cancel(fire);
+                  JSONObject n = next(c);
+                  if (n == null) return;
+                  long when = n.optLong("at") - LEAD_MS;
+                  try {
+                      if (exactAllowed(c)) {
+                          am.setAlarmClock(new AlarmManager.AlarmClockInfo(when, openPI(c)), fire);
+                      } else {
+                          am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, fire);
+                      }
+                  } catch (SecurityException e) {
+                      am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, fire);
+                  }
+              }
+
+              static void ensureChannel(Context c) {
+                  NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+                  if (nm.getNotificationChannel(CHANNEL) != null) return;
+                  NotificationChannel ch = new NotificationChannel(CHANNEL, "Adhān and duʿā wake-up", NotificationManager.IMPORTANCE_HIGH);
+                  ch.setDescription("Turns the screen on for the adhān and scheduled duʿās");
+                  ch.setSound(null, null);
+                  ch.enableVibration(false);
+                  ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+                  nm.createNotificationChannel(ch);
+              }
+
+              /** Brings the clock to the front and turns the screen on (works with the screen off). */
+              static void wake(Context c, String label) {
+                  ensureChannel(c);
+                  PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
+                  if (pm != null) {
+                      @SuppressWarnings("deprecation")
+                      PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK
+                              | PowerManager.ACQUIRE_CAUSES_WAKEUP, "mihrab:wake");
+                      wl.acquire(15 * 1000);
+                  }
+                  Notification n = new Notification.Builder(c, CHANNEL)
+                          .setSmallIcon(R.drawable.ic_stat)
+                          .setContentTitle(label == null || label.isEmpty() ? "Mihrab Clock" : label)
+                          .setContentText("Tap to open the clock")
+                          .setCategory(Notification.CATEGORY_ALARM)
+                          .setVisibility(Notification.VISIBILITY_PUBLIC)
+                          .setFullScreenIntent(openPI(c), true)
+                          .setContentIntent(openPI(c))
+                          .setAutoCancel(true)
+                          .setTimeoutAfter(3 * 60 * 1000)
+                          .build();
+                  NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+                  try { nm.notify(NOTE_ID, n); } catch (SecurityException ignored) { }
+              }
+
+              static void clearNote(Context c) {
+                  NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+                  if (nm != null) nm.cancel(NOTE_ID);
+              }
+          }
           MIHRAB_EOF
-          mkdir -p "$(dirname 'app/src/main/res/drawable/ic_bg.xml')"
-          cat > 'app/src/main/res/drawable/ic_bg.xml' <<'MIHRAB_EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-              <solid android:color="#2E2A66" />
-          </shape>
+          mkdir -p "$(dirname 'app/src/main/java/com/krj786/mihrabclock/BootReceiver.java')"
+          cat > 'app/src/main/java/com/krj786/mihrabclock/BootReceiver.java' <<'MIHRAB_EOF'
+          package com.krj786.mihrabclock;
+
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+
+          /** Alarms are forgotten when the tablet restarts or the app updates: set the next one again. */
+          public class BootReceiver extends BroadcastReceiver {
+              @Override
+              public void onReceive(Context c, Intent intent) {
+                  Alarms.scheduleNext(c);
+              }
+          }
           MIHRAB_EOF
-          mkdir -p "$(dirname 'app/src/main/res/drawable/ic_fg.xml')"
-          cat > 'app/src/main/res/drawable/ic_fg.xml' <<'MIHRAB_EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp"
-              android:viewportWidth="108" android:viewportHeight="108">
-              <!-- mihrab arch -->
-              <path android:fillColor="#D9A441"
-                  android:pathData="M36,80 L36,52 C36,40 44,31 54,25 C64,31 72,40 72,52 L72,80 Z" />
-              <path android:fillColor="#2E2A66"
-                  android:pathData="M42,80 L42,54 C42,45 47,38 54,33 C61,38 66,45 66,54 L66,80 Z" />
-              <!-- crescent -->
-              <path android:fillColor="#F3E3B5"
-                  android:pathData="M57,47 A9,9 0 1,0 57,65 A7,7 0 1,1 57,47 Z" />
-          </vector>
-          MIHRAB_EOF
-          mkdir -p "$(dirname 'app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml')"
-          cat > 'app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml' <<'MIHRAB_EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@drawable/ic_bg" />
-              <foreground android:drawable="@drawable/ic_fg" />
-          </adaptive-icon>
+          mkdir -p "$(dirname 'app/src/main/java/com/krj786/mihrabclock/CameraActivity.java')"
+          cat > 'app/src/main/java/com/krj786/mihrabclock/CameraActivity.java' <<'MIHRAB_EOF'
+          package com.krj786.mihrabclock;
+
+          import android.app.Activity;
+          import android.content.SharedPreferences;
+          import android.graphics.Color;
+          import android.graphics.drawable.Drawable;
+          import android.graphics.drawable.GradientDrawable;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.util.TypedValue;
+          import android.view.GestureDetector;
+          import android.view.Gravity;
+          import android.view.MotionEvent;
+          import android.view.ScaleGestureDetector;
+          import android.view.View;
+          import android.view.ViewGroup;
+          import android.view.WindowManager;
+          import android.widget.FrameLayout;
+          import android.widget.ImageButton;
+          import android.widget.ImageView;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+
+          import androidx.annotation.OptIn;
+          import androidx.media3.common.MediaItem;
+          import androidx.media3.common.PlaybackException;
+          import androidx.media3.common.Player;
+          import androidx.media3.common.util.UnstableApi;
+          import androidx.media3.exoplayer.ExoPlayer;
+          import androidx.media3.exoplayer.rtsp.RtspMediaSource;
+          import androidx.media3.ui.PlayerView;
+
+          /** Full-screen live view of the Reolink camera over RTSP (home Wi-Fi only).
+           *  Pinch to zoom, drag to move around, double-tap to zoom in or back out. */
+          @OptIn(markerClass = UnstableApi.class)
+          public class CameraActivity extends Activity {
+              private static final long AUTO_CLOSE_MS = 5 * 60 * 1000;   // back to the clock after 5 idle minutes
+              private static final long RETRY_MS = 10 * 1000;
+              private static final float MAX_ZOOM = 6f;
+
+              private final Handler handler = new Handler(Looper.getMainLooper());
+              private final Runnable autoClose = this::finish;
+              private final Runnable retry = this::start;
+
+              private PlayerView view;
+              private TextView status;
+              private TextView hint;
+              private ImageButton soundBtn;
+              private ExoPlayer player;
+              private boolean muted = true;
+
+              private float zoom = 1f, tx = 0f, ty = 0f;
+              private ScaleGestureDetector scaler;
+              private GestureDetector gestures;
+
+              private int dp(float v) {
+                  return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
+              }
+
+              private ImageButton iconButton(Drawable icon, String description, boolean tint, Runnable onClick) {
+                  ImageButton b = new ImageButton(this);
+                  b.setImageDrawable(icon);
+                  b.setContentDescription(description);
+                  b.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                  int pad = dp(tint ? 14 : 11);
+                  b.setPadding(pad, pad, pad, pad);
+                  if (tint) b.setColorFilter(Color.WHITE);
+                  GradientDrawable bg = new GradientDrawable();
+                  bg.setShape(GradientDrawable.OVAL);
+                  bg.setColor(0x99000000);
+                  bg.setStroke(dp(1), 0x55FFFFFF);
+                  b.setBackground(bg);
+                  b.setOnClickListener(v -> onClick.run());
+                  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(56), dp(56));
+                  lp.setMarginStart(dp(12));
+                  b.setLayoutParams(lp);
+                  return b;
+              }
+
+              /** The Reolink app's own icon if it's installed, otherwise an "open" arrow. */
+              private Drawable reolinkIcon() {
+                  try {
+                      return getPackageManager().getApplicationIcon(MainActivity.REOLINK);
+                  } catch (Exception e) {
+                      return getDrawable(R.drawable.ic_open);
+                  }
+              }
+
+              @Override
+              protected void onCreate(Bundle saved) {
+                  super.onCreate(saved);
+                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+                  FrameLayout root = new FrameLayout(this);
+                  root.setBackgroundColor(Color.BLACK);
+
+                  view = (PlayerView) getLayoutInflater().inflate(R.layout.camera_player, root, false);
+                  root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+                  status = new TextView(this);
+                  status.setTextColor(Color.WHITE);
+                  status.setTextSize(20);
+                  status.setGravity(Gravity.CENTER);
+                  status.setPadding(dp(40), 0, dp(40), 0);
+                  root.addView(status, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+                  hint = new TextView(this);
+                  hint.setText("Pinch to zoom · double-tap to zoom in or out");
+                  hint.setTextColor(Color.WHITE);
+                  hint.setTextSize(16);
+                  hint.setPadding(dp(18), dp(10), dp(18), dp(10));
+                  GradientDrawable hb = new GradientDrawable();
+                  hb.setColor(0x99000000);
+                  hb.setCornerRadius(dp(20));
+                  hint.setBackground(hb);
+                  FrameLayout.LayoutParams hlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+                  hlp.bottomMargin = dp(28);
+                  root.addView(hint, hlp);
+
+                  LinearLayout bar = new LinearLayout(this);
+                  bar.setOrientation(LinearLayout.HORIZONTAL);
+                  bar.setPadding(dp(16), dp(16), dp(16), dp(16));
+                  soundBtn = iconButton(getDrawable(R.drawable.ic_sound_off), "Sound off", true, this::toggleSound);
+                  bar.addView(soundBtn);
+                  bar.addView(iconButton(reolinkIcon(), "Open Reolink app", false, () -> MainActivity.openReolink(this)));
+                  bar.addView(iconButton(getDrawable(R.drawable.ic_close), "Close", true, this::finish));
+                  root.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END));
+
+                  setContentView(root);
+
+                  scaler = new ScaleGestureDetector(this, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                      @Override
+                      public boolean onScale(ScaleGestureDetector d) {
+                          zoomTo(zoom * d.getScaleFactor(), d.getFocusX(), d.getFocusY());
+                          return true;
+                      }
+                  });
+                  gestures = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+                      @Override
+                      public boolean onScroll(MotionEvent e1, MotionEvent e2, float dx, float dy) {
+                          if (zoom > 1f && !scaler.isInProgress()) {
+                              tx -= dx;
+                              ty -= dy;
+                              applyZoom();
+                          }
+                          return true;
+                      }
+
+                      @Override
+                      public boolean onDoubleTap(MotionEvent e) {
+                          if (zoom > 1.05f) {
+                              zoom = 1f;
+                              tx = 0f;
+                              ty = 0f;
+                              applyZoom();
+                          } else {
+                              zoomTo(2.5f, e.getX(), e.getY());
+                          }
+                          return true;
+                      }
+                  });
+              }
+
+              /** Zoom to a new level keeping the point under the fingers in place. */
+              private void zoomTo(float newZoom, float fx, float fy) {
+                  float nz = Math.max(1f, Math.min(MAX_ZOOM, newZoom));
+                  float cx = fx - view.getWidth() / 2f, cy = fy - view.getHeight() / 2f;
+                  tx = cx - (cx - tx) * nz / zoom;
+                  ty = cy - (cy - ty) * nz / zoom;
+                  zoom = nz;
+                  applyZoom();
+              }
+
+              private void applyZoom() {
+                  float maxX = view.getWidth() * (zoom - 1f) / 2f, maxY = view.getHeight() * (zoom - 1f) / 2f;
+                  tx = Math.max(-maxX, Math.min(maxX, tx));
+                  ty = Math.max(-maxY, Math.min(maxY, ty));
+                  if (zoom <= 1f) { tx = 0f; ty = 0f; }
+                  view.setPivotX(view.getWidth() / 2f);
+                  view.setPivotY(view.getHeight() / 2f);
+                  view.setScaleX(zoom);
+                  view.setScaleY(zoom);
+                  view.setTranslationX(tx);
+                  view.setTranslationY(ty);
+              }
+
+              private String url() {
+                  SharedPreferences p = MainActivity.prefs(this);
+                  String ip = p.getString("ip", "").trim();
+                  if (ip.isEmpty()) return null;
+                  String user = p.getString("user", "admin");
+                  String pass = p.getString("pass", "");
+                  int port = p.getInt("port", 554);
+                  String stream = "main".equals(p.getString("quality", "sub")) ? "main" : "sub";
+                  String auth = Uri.encode(user) + (pass.isEmpty() ? "" : ":" + Uri.encode(pass)) + "@";
+                  return "rtsp://" + auth + ip + ":" + port + "/h264Preview_01_" + stream;
+              }
+
+              private void start() {
+                  handler.removeCallbacks(retry);
+                  release();
+                  String u = url();
+                  if (u == null) {
+                      status.setText("No camera set up yet.\n\nOn the clock, open Settings → Camera and enter the camera's address and password.");
+                      hint.setVisibility(View.GONE);
+                      return;
+                  }
+                  status.setText("Connecting to the camera…");
+                  player = new ExoPlayer.Builder(this).build();
+                  player.setVolume(muted ? 0f : 1f);
+                  player.addListener(new Player.Listener() {
+                      @Override
+                      public void onPlaybackStateChanged(int state) {
+                          if (state == Player.STATE_READY) {
+                              status.setText("");
+                              hint.setVisibility(View.VISIBLE);
+                              hint.animate().cancel();
+                              hint.setAlpha(1f);
+                              hint.animate().alpha(0f).setStartDelay(3500).setDuration(800).start();
+                          } else if (state == Player.STATE_BUFFERING) {
+                              status.setText("Connecting to the camera…");
+                          }
+                      }
+
+                      @Override
+                      public void onPlayerError(PlaybackException error) {
+                          status.setText("Couldn't reach the camera. Trying again…\n\nCheck that RTSP is turned on for the camera, the address and password are right, and this tablet is on the home Wi‑Fi.");
+                          handler.postDelayed(retry, RETRY_MS);
+                      }
+                  });
+                  RtspMediaSource source = new RtspMediaSource.Factory()
+                          .setForceUseRtpTcp(true)
+                          .setTimeoutMs(8000)
+                          .createMediaSource(MediaItem.fromUri(u));
+                  player.setMediaSource(source);
+                  player.prepare();
+                  player.setPlayWhenReady(true);
+                  view.setPlayer(player);
+              }
+
+              private void toggleSound() {
+                  muted = !muted;
+                  soundBtn.setImageDrawable(getDrawable(muted ? R.drawable.ic_sound_off : R.drawable.ic_sound_on));
+                  soundBtn.setContentDescription(muted ? "Sound off" : "Sound on");
+                  if (player != null) player.setVolume(muted ? 0f : 1f);
+              }
+
+              private void release() {
+                  if (player != null) {
+                      view.setPlayer(null);
+                      player.release();
+                      player = null;
+                  }
+              }
+
+              @Override
+              protected void onStart() {
+                  super.onStart();
+                  start();
+                  handler.postDelayed(autoClose, AUTO_CLOSE_MS);
+              }
+
+              @Override
+              protected void onStop() {
+                  super.onStop();
+                  handler.removeCallbacksAndMessages(null);
+                  release();
+              }
+
+              @Override
+              public boolean dispatchTouchEvent(MotionEvent ev) {
+                  handler.removeCallbacks(autoClose);
+                  handler.postDelayed(autoClose, AUTO_CLOSE_MS);
+                  scaler.onTouchEvent(ev);
+                  gestures.onTouchEvent(ev);
+                  return super.dispatchTouchEvent(ev);
+              }
+
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) MainActivity.hideBars(this);
+              }
+          }
           MIHRAB_EOF
           mkdir -p "$(dirname 'app/src/main/java/com/krj786/mihrabclock/MainActivity.java')"
           cat > 'app/src/main/java/com/krj786/mihrabclock/MainActivity.java' <<'MIHRAB_EOF'
@@ -201,6 +644,9 @@ jobs:
           import android.webkit.ValueCallback;
           import android.webkit.WebResourceResponse;
           import android.content.pm.PackageInfo;
+          import android.app.KeyguardManager;
+          import android.os.Build;
+          import android.provider.Settings;
           import android.graphics.Color;
           import android.view.Gravity;
           import android.view.ViewGroup;
@@ -228,6 +674,7 @@ jobs:
               private ValueCallback<Uri[]> fileCallback;
               private final Handler handler = new Handler(Looper.getMainLooper());
               private boolean ready = false;
+              private boolean pendingWake = false;
               private final StringBuilder problems = new StringBuilder();
               /** If the clock hasn't reported in after 20 s, show what went wrong instead of a black screen. */
               private final Runnable checkReady = () -> {
@@ -348,6 +795,59 @@ jobs:
                   });
 
                   load();
+                  if (getIntent() != null && getIntent().getBooleanExtra("wake", false)) handleWake();
+                  if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 3);
+                  Alarms.ensureChannel(this);
+                  Alarms.scheduleNext(this);
+              }
+
+              /** Screen turned back on (power button) or returning from the camera: wake the clock. */
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  if (ready) web.evaluateJavascript("window.mihrabWake&&mihrabWake()", null);
+              }
+
+              @Override
+              protected void onNewIntent(Intent intent) {
+                  super.onNewIntent(intent);
+                  setIntent(intent);
+                  if (intent.getBooleanExtra("wake", false)) handleWake();
+              }
+
+              /** Woken by an alarm: show over the lock screen, turn the screen on, wake the clock page. */
+              private void handleWake() {
+                  if (Build.VERSION.SDK_INT >= 27) {
+                      setShowWhenLocked(true);
+                      setTurnScreenOn(true);
+                      KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+                      if (km != null && !km.isKeyguardSecure()) km.requestDismissKeyguard(this, null);
+                  }
+                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                  Alarms.clearNote(this);
+                  if (ready) web.evaluateJavascript("window.mihrabWake&&mihrabWake()", null);
+                  else pendingWake = true;
+              }
+
+              private String sleepMode() {
+                  return Alarms.prefs(this).getString("mode", "off");
+              }
+
+              /** Clock went to sleep (on=true) or woke up (on=false). */
+              private void setAsleep(boolean on) {
+                  WindowManager.LayoutParams lp = getWindow().getAttributes();
+                  lp.screenBrightness = on ? 0.0f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+                  getWindow().setAttributes(lp);
+                  if (on && "off".equals(sleepMode())) {
+                      // let Android switch the screen off using the tablet's screen timeout
+                      getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                      if (Build.VERSION.SDK_INT >= 27) {
+                          setTurnScreenOn(false);
+                          setShowWhenLocked(false);
+                      }
+                  } else {
+                      getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                  }
               }
 
               private boolean online() {
@@ -424,6 +924,64 @@ jobs:
                       }
                   }
 
+                  /** Times to wake for: [{"at": epochMillis, "label": "Maghrib"}, …] */
+                  @JavascriptInterface
+                  public void setAlarms(String json) {
+                      Alarms.save(MainActivity.this, json);
+                  }
+
+                  /** "off" = let the screen switch off when the clock sleeps, "dim" = keep it on at lowest brightness */
+                  @JavascriptInterface
+                  public void sleepMode(String mode) {
+                      Alarms.prefs(MainActivity.this).edit().putString("mode", "dim".equals(mode) ? "dim" : "off").apply();
+                  }
+
+                  @JavascriptInterface
+                  public String alarmStatus() {
+                      try {
+                          JSONObject o = new JSONObject();
+                          o.put("exact", Alarms.exactAllowed(MainActivity.this));
+                          o.put("battery", Alarms.batteryUnrestricted(MainActivity.this));
+                          o.put("notif", Alarms.notificationsOn(MainActivity.this));
+                          o.put("mode", sleepMode());
+                          int timeout = -1;
+                          try { timeout = Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT); } catch (Exception ignored) { }
+                          o.put("timeout", timeout);
+                          JSONObject n = Alarms.next(MainActivity.this);
+                          if (n != null) {
+                              o.put("next", n.optLong("at"));
+                              o.put("nextLabel", n.optString("label"));
+                          }
+                          return o.toString();
+                      } catch (Exception e) {
+                          return "{}";
+                      }
+                  }
+
+                  /** Open the Android settings page that fixes a problem: exact, battery, notif, display */
+                  @JavascriptInterface
+                  public void openSetting(String which) {
+                      runOnUiThread(() -> {
+                          Uri pkg = Uri.parse("package:" + getPackageName());
+                          Intent i;
+                          if ("exact".equals(which) && Build.VERSION.SDK_INT >= 31)
+                              i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg);
+                          else if ("battery".equals(which))
+                              i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg);
+                          else if ("notif".equals(which))
+                              i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                          else if ("display".equals(which))
+                              i = new Intent(Settings.ACTION_DISPLAY_SETTINGS);
+                          else
+                              i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg);
+                          try {
+                              startActivity(i);
+                          } catch (Exception e) {
+                              startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg));
+                          }
+                      });
+                  }
+
                   /** The clock calls this once it has started properly. */
                   @JavascriptInterface
                   public void ready() {
@@ -431,6 +989,10 @@ jobs:
                           ready = true;
                           handler.removeCallbacks(checkReady);
                           note.setVisibility(View.GONE);
+                          if (pendingWake) {
+                              pendingWake = false;
+                              web.evaluateJavascript("window.mihrabWake&&mihrabWake()", null);
+                          }
                       });
                   }
 
@@ -480,208 +1042,117 @@ jobs:
                   /** Turn the backlight right down while the clock shows its black screen. */
                   @JavascriptInterface
                   public void dim(boolean on) {
-                      runOnUiThread(() -> {
-                          WindowManager.LayoutParams lp = getWindow().getAttributes();
-                          lp.screenBrightness = on ? 0.0f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
-                          getWindow().setAttributes(lp);
-                      });
+                      runOnUiThread(() -> setAsleep(on));
                   }
               }
           }
           MIHRAB_EOF
-          mkdir -p "$(dirname 'app/src/main/java/com/krj786/mihrabclock/CameraActivity.java')"
-          cat > 'app/src/main/java/com/krj786/mihrabclock/CameraActivity.java' <<'MIHRAB_EOF'
-          package com.krj786.mihrabclock;
-
-          import android.app.Activity;
-          import android.content.SharedPreferences;
-          import android.graphics.Color;
-          import android.graphics.drawable.GradientDrawable;
-          import android.net.Uri;
-          import android.os.Bundle;
-          import android.os.Handler;
-          import android.os.Looper;
-          import android.util.TypedValue;
-          import android.view.Gravity;
-          import android.view.MotionEvent;
-          import android.view.ViewGroup;
-          import android.view.WindowManager;
-          import android.widget.Button;
-          import android.widget.FrameLayout;
-          import android.widget.LinearLayout;
-          import android.widget.TextView;
-
-          import androidx.annotation.OptIn;
-          import androidx.media3.common.MediaItem;
-          import androidx.media3.common.PlaybackException;
-          import androidx.media3.common.Player;
-          import androidx.media3.common.util.UnstableApi;
-          import androidx.media3.exoplayer.ExoPlayer;
-          import androidx.media3.exoplayer.rtsp.RtspMediaSource;
-          import androidx.media3.ui.AspectRatioFrameLayout;
-          import androidx.media3.ui.PlayerView;
-
-          /** Full-screen live view of the Reolink camera over RTSP (home Wi-Fi only). */
-          @OptIn(markerClass = UnstableApi.class)
-          public class CameraActivity extends Activity {
-              private static final long AUTO_CLOSE_MS = 5 * 60 * 1000;   // back to the clock after 5 idle minutes
-              private static final long RETRY_MS = 10 * 1000;
-
-              private final Handler handler = new Handler(Looper.getMainLooper());
-              private final Runnable autoClose = this::finish;
-              private final Runnable retry = this::start;
-
-              private PlayerView view;
-              private TextView status;
-              private Button soundBtn;
-              private ExoPlayer player;
-              private boolean muted = true;
-
-              private int dp(float v) {
-                  return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
-              }
-
-              private Button pill(String text, Runnable onClick) {
-                  Button b = new Button(this);
-                  b.setText(text);
-                  b.setAllCaps(false);
-                  b.setTextSize(17);
-                  b.setTextColor(Color.WHITE);
-                  GradientDrawable bg = new GradientDrawable();
-                  bg.setColor(0x99000000);
-                  bg.setCornerRadius(dp(24));
-                  bg.setStroke(dp(1), 0x66FFFFFF);
-                  b.setBackground(bg);
-                  b.setPadding(dp(20), 0, dp(20), 0);
-                  b.setMinHeight(dp(48));
-                  b.setOnClickListener(v -> onClick.run());
-                  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48));
-                  lp.setMarginStart(dp(10));
-                  b.setLayoutParams(lp);
-                  return b;
-              }
-
-              @Override
-              protected void onCreate(Bundle saved) {
-                  super.onCreate(saved);
-                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-
-                  FrameLayout root = new FrameLayout(this);
-                  root.setBackgroundColor(Color.BLACK);
-
-                  view = new PlayerView(this);
-                  view.setUseController(false);
-                  view.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
-                  view.setShutterBackgroundColor(Color.BLACK);
-                  root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
-                  status = new TextView(this);
-                  status.setTextColor(Color.WHITE);
-                  status.setTextSize(20);
-                  status.setGravity(Gravity.CENTER);
-                  status.setPadding(dp(40), 0, dp(40), 0);
-                  root.addView(status, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
-                  LinearLayout bar = new LinearLayout(this);
-                  bar.setOrientation(LinearLayout.HORIZONTAL);
-                  bar.setPadding(dp(16), dp(16), dp(16), dp(16));
-                  soundBtn = pill("Sound off", this::toggleSound);
-                  bar.addView(soundBtn);
-                  bar.addView(pill("Open Reolink app", () -> MainActivity.openReolink(this)));
-                  bar.addView(pill("Close", this::finish));
-                  FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
-                  root.addView(bar, blp);
-
-                  setContentView(root);
-              }
-
-              private String url() {
-                  SharedPreferences p = MainActivity.prefs(this);
-                  String ip = p.getString("ip", "").trim();
-                  if (ip.isEmpty()) return null;
-                  String user = p.getString("user", "admin");
-                  String pass = p.getString("pass", "");
-                  int port = p.getInt("port", 554);
-                  String stream = "main".equals(p.getString("quality", "sub")) ? "main" : "sub";
-                  String auth = Uri.encode(user) + (pass.isEmpty() ? "" : ":" + Uri.encode(pass)) + "@";
-                  return "rtsp://" + auth + ip + ":" + port + "/h264Preview_01_" + stream;
-              }
-
-              private void start() {
-                  handler.removeCallbacks(retry);
-                  release();
-                  String u = url();
-                  if (u == null) {
-                      status.setText("No camera set up yet.\n\nOn the clock, open Settings → Camera and enter the camera's address and password.");
-                      return;
-                  }
-                  status.setText("Connecting to the camera…");
-                  player = new ExoPlayer.Builder(this).build();
-                  player.setVolume(muted ? 0f : 1f);
-                  player.addListener(new Player.Listener() {
-                      @Override
-                      public void onPlaybackStateChanged(int state) {
-                          if (state == Player.STATE_READY) status.setText("");
-                          else if (state == Player.STATE_BUFFERING) status.setText("Connecting to the camera…");
-                      }
-
-                      @Override
-                      public void onPlayerError(PlaybackException error) {
-                          status.setText("Couldn't reach the camera. Trying again…\n\nCheck that RTSP is turned on for the camera, the address and password are right, and this tablet is on the home Wi‑Fi.");
-                          handler.postDelayed(retry, RETRY_MS);
-                      }
-                  });
-                  RtspMediaSource source = new RtspMediaSource.Factory()
-                          .setForceUseRtpTcp(true)
-                          .setTimeoutMs(8000)
-                          .createMediaSource(MediaItem.fromUri(u));
-                  player.setMediaSource(source);
-                  player.prepare();
-                  player.setPlayWhenReady(true);
-                  view.setPlayer(player);
-              }
-
-              private void toggleSound() {
-                  muted = !muted;
-                  soundBtn.setText(muted ? "Sound off" : "Sound on");
-                  if (player != null) player.setVolume(muted ? 0f : 1f);
-              }
-
-              private void release() {
-                  if (player != null) {
-                      view.setPlayer(null);
-                      player.release();
-                      player = null;
-                  }
-              }
-
-              @Override
-              protected void onStart() {
-                  super.onStart();
-                  start();
-                  handler.postDelayed(autoClose, AUTO_CLOSE_MS);
-              }
-
-              @Override
-              protected void onStop() {
-                  super.onStop();
-                  handler.removeCallbacksAndMessages(null);
-                  release();
-              }
-
-              @Override
-              public boolean dispatchTouchEvent(MotionEvent ev) {
-                  handler.removeCallbacks(autoClose);
-                  handler.postDelayed(autoClose, AUTO_CLOSE_MS);
-                  return super.dispatchTouchEvent(ev);
-              }
-
-              @Override
-              public void onWindowFocusChanged(boolean hasFocus) {
-                  super.onWindowFocusChanged(hasFocus);
-                  if (hasFocus) MainActivity.hideBars(this);
-              }
-          }
+          mkdir -p "$(dirname 'app/src/main/res/drawable/ic_bg.xml')"
+          cat > 'app/src/main/res/drawable/ic_bg.xml' <<'MIHRAB_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+              <solid android:color="#2E2A66" />
+          </shape>
+          MIHRAB_EOF
+          mkdir -p "$(dirname 'app/src/main/res/drawable/ic_close.xml')"
+          cat > 'app/src/main/res/drawable/ic_close.xml' <<'MIHRAB_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp"
+              android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#FFFFFFFF" android:pathData="M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z" />
+          </vector>
+          MIHRAB_EOF
+          mkdir -p "$(dirname 'app/src/main/res/drawable/ic_fg.xml')"
+          cat > 'app/src/main/res/drawable/ic_fg.xml' <<'MIHRAB_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <!-- mihrab arch -->
+              <path android:fillColor="#D9A441"
+                  android:pathData="M36,80 L36,52 C36,40 44,31 54,25 C64,31 72,40 72,52 L72,80 Z" />
+              <path android:fillColor="#2E2A66"
+                  android:pathData="M42,80 L42,54 C42,45 47,38 54,33 C61,38 66,45 66,54 L66,80 Z" />
+              <!-- crescent -->
+              <path android:fillColor="#F3E3B5"
+                  android:pathData="M57,47 A9,9 0 1,0 57,65 A7,7 0 1,1 57,47 Z" />
+          </vector>
+          MIHRAB_EOF
+          mkdir -p "$(dirname 'app/src/main/res/drawable/ic_open.xml')"
+          cat > 'app/src/main/res/drawable/ic_open.xml' <<'MIHRAB_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp"
+              android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#FFFFFFFF" android:pathData="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" />
+          </vector>
+          MIHRAB_EOF
+          mkdir -p "$(dirname 'app/src/main/res/drawable/ic_sound_off.xml')"
+          cat > 'app/src/main/res/drawable/ic_sound_off.xml' <<'MIHRAB_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp"
+              android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#FFFFFFFF" android:pathData="M16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v2.21l2.45,2.45c0.03,-0.2 0.05,-0.41 0.05,-0.63zM19,12c0,0.94 -0.2,1.82 -0.54,2.64l1.51,1.51C20.63,14.91 21,13.5 21,12c0,-4.28 -2.99,-7.86 -7,-8.77v2.06c2.89,0.86 5,3.54 5,6.71zM4.27,3L3,4.27 7.73,9H3v6h4l5,5v-6.73l4.25,4.25c-0.67,0.52 -1.42,0.93 -2.25,1.18v2.06c1.38,-0.31 2.63,-0.95 3.69,-1.81L19.73,21 21,19.73l-9,-9L4.27,3zM12,4L9.91,6.09 12,8.18V4z" />
+          </vector>
+          MIHRAB_EOF
+          mkdir -p "$(dirname 'app/src/main/res/drawable/ic_sound_on.xml')"
+          cat > 'app/src/main/res/drawable/ic_sound_on.xml' <<'MIHRAB_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp"
+              android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#FFFFFFFF" android:pathData="M3,9v6h4l5,5V4L7,9H3zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77s-2.99,-7.86 -7,-8.77z" />
+          </vector>
+          MIHRAB_EOF
+          mkdir -p "$(dirname 'app/src/main/res/drawable/ic_stat.xml')"
+          cat > 'app/src/main/res/drawable/ic_stat.xml' <<'MIHRAB_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp"
+              android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#FFFFFFFF"
+                  android:pathData="M6,21 L6,11 C6,7.5 8.5,4.8 12,3 C15.5,4.8 18,7.5 18,11 L18,21 Z M9,21 L15,21 L15,12 C15,10 13.8,8.4 12,7.2 C10.2,8.4 9,10 9,12 Z" />
+          </vector>
+          MIHRAB_EOF
+          mkdir -p "$(dirname 'app/src/main/res/layout/camera_player.xml')"
+          cat > 'app/src/main/res/layout/camera_player.xml' <<'MIHRAB_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <androidx.media3.ui.PlayerView xmlns:android="http://schemas.android.com/apk/res/android"
+              xmlns:app="http://schemas.android.com/apk/res-auto"
+              android:id="@+id/player"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              app:surface_type="texture_view"
+              app:use_controller="false"
+              app:resize_mode="fit"
+              app:shutter_background_color="#000000" />
+          MIHRAB_EOF
+          mkdir -p "$(dirname 'app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml')"
+          cat > 'app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml' <<'MIHRAB_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_bg" />
+              <foreground android:drawable="@drawable/ic_fg" />
+          </adaptive-icon>
+          MIHRAB_EOF
+          mkdir -p "$(dirname 'app/src/main/res/values/strings.xml')"
+          cat > 'app/src/main/res/values/strings.xml' <<'MIHRAB_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="app_name">Mihrab Clock</string>
+          </resources>
+          MIHRAB_EOF
+          mkdir -p "$(dirname 'app/src/main/res/values/styles.xml')"
+          cat > 'app/src/main/res/values/styles.xml' <<'MIHRAB_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+                  <item name="android:windowBackground">@android:color/black</item>
+                  <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+              </style>
+          </resources>
           MIHRAB_EOF
 
       - name: Add the signing key

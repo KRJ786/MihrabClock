@@ -829,7 +829,7 @@ jobs:
                   else pendingWake = true;
               }
 
-              private String sleepMode() {
+              private String screenMode() {
                   return Alarms.prefs(this).getString("mode", "off");
               }
 
@@ -838,7 +838,7 @@ jobs:
                   WindowManager.LayoutParams lp = getWindow().getAttributes();
                   lp.screenBrightness = on ? 0.0f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
                   getWindow().setAttributes(lp);
-                  if (on && "off".equals(sleepMode())) {
+                  if (on && "off".equals(screenMode())) {
                       // let Android switch the screen off using the tablet's screen timeout
                       getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                       if (Build.VERSION.SDK_INT >= 27) {
@@ -943,7 +943,7 @@ jobs:
                           o.put("exact", Alarms.exactAllowed(MainActivity.this));
                           o.put("battery", Alarms.batteryUnrestricted(MainActivity.this));
                           o.put("notif", Alarms.notificationsOn(MainActivity.this));
-                          o.put("mode", sleepMode());
+                          o.put("mode", screenMode());
                           int timeout = -1;
                           try { timeout = Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT); } catch (Exception ignored) { }
                           o.put("timeout", timeout);

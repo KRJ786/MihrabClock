@@ -311,7 +311,7 @@ body.adhan .bg::after{opacity:.35}
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
-const APP_VERSION='1.18',APP_UPDATED='8 December 2026';
+const APP_VERSION='1.19',APP_UPDATED='8 December 2026';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const I={schedule:'M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5M16 2v4M8 2v4M3 10h5M17.5 17.5 16 16.3V14M22 16a6 6 0 1 1-12 0 6 6 0 0 1 12 0z',moon:'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9zM19 2v4M21 4h-4',sliders:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',camera:'M16 10l5.2-3.5a.5.5 0 0 1 .8.4v10.2a.5.5 0 0 1-.8.4L16 14M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z',expand:'M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3',bell:'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',clock:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',music:'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',palette:'M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.5 3.3A1.7 1.7 0 0 1 12 22zM7.5 10.5h.01M12 7.5h.01M16.5 10.5h.01',pin:'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',table:'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18',monitor:'M2 3h20v14H2zM8 21h8M12 17v4',image:'M3 3h18v18H3zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21',play:'M7 4l13 8-13 8z',stop:'M6 6h12v12H6z',trash:'M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2',plus:'M12 5v14M5 12h14',check:'M20 6 9 17l-5-5',chev:'M6 9l6 6 6-6',rewind:'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',pause:'M6 4h4v16H6zM14 4h4v16h-4z',x:'M18 6 6 18M6 6l12 12'};
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
@@ -558,7 +558,9 @@ function inAlwaysOn(now){
 }
 function armSleep(){clearTimeout(idleT);if(S.sleep>0)idleT=setTimeout(()=>{if(busy()||inAlwaysOn(new Date()))return armSleep();sleepEl.classList.add('on')},S.sleep*1000)}
 function wake(){sleepEl.classList.remove('on');armSleep()}
-async function keepAwake(){try{if(!wl||wl.released)wl=await navigator.wakeLock.request('screen')}catch(e){}}
+/* in the Android app the app itself manages the screen; a browser wake lock would stop it ever switching off */
+async function keepAwake(){if(window.MihrabApp){dropAwake();return}try{if(!wl||wl.released)wl=await navigator.wakeLock.request('screen')}catch(e){}}
+function dropAwake(){try{if(wl&&!wl.released)wl.release()}catch(e){}wl=null}
 sleepEl.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();wake();keepAwake()},true);
 sleepEl.addEventListener('click',e=>{e.preventDefault();e.stopPropagation()},true);
 ['pointerdown','keydown','wheel'].forEach(ev=>document.addEventListener(ev,()=>{if(!sleepEl.classList.contains('on'))armSleep()},{passive:true}));
@@ -749,7 +751,8 @@ if(APP){
   fillCam();
   $('#cSave').onclick=()=>{const ip=$('#cIp').value.trim();if(ip&&!/^[\w.-]+$/.test(ip)){$('#cMsg').textContent='Enter just the address, like 192.168.1.50.';return}
     APP.setCamera(JSON.stringify({ip,user:$('#cUser').value.trim()||'admin',pass:$('#cPass').value,quality:$('#cQ').value,port:554}));fillCam();$('#cMsg').textContent='Saved. Tap Open camera to check it.'};
-  new MutationObserver(()=>{try{APP.dim(sleepEl.classList.contains('on'))}catch(e){}}).observe(sleepEl,{attributes:true,attributeFilter:['class']});
+  new MutationObserver(()=>{dropAwake();try{APP.dim(sleepEl.classList.contains('on'))}catch(e){}}).observe(sleepEl,{attributes:true,attributeFilter:['class']});
+  dropAwake();
   unlock();
   $('#ver').textContent=`Mihrab Home Clock · version ${APP_VERSION} · updated ${APP_UPDATED} · app ${info.version||''}`;
 }else

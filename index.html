@@ -46,7 +46,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--tile)}
 .bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 88%,transparent) 0%,color-mix(in srgb,var(--bg) 62%,transparent) 42%,transparent 78%)}
 .bg.photo::after{background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 45%,transparent),color-mix(in srgb,var(--bg) 20%,transparent) 55%,color-mix(in srgb,var(--bg) 4%,transparent))}
 .bg.plain::after{display:none}
-.app{position:relative;z-index:1;min-height:100dvh;display:grid;grid-template-rows:auto 1fr auto;padding:clamp(16px,2.6vw,36px) max(4vw,16px) 0;max-width:1400px;margin:0 auto}
+.app{position:relative;z-index:1;height:100dvh;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:clamp(16px,2.6vw,36px) max(4vw,16px) 0;max-width:1400px;margin:0 auto}
 .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;color:var(--mute);font-size:15px}
 .top b{color:var(--ink);font-weight:500}
 #soundHint{color:var(--acc)}
@@ -78,35 +78,80 @@ input[type=range]{width:100%;height:44px;accent-color:var(--tile)}
 .list .tm{font-size:clamp(26px,2.8vw,40px);font-variant-numeric:tabular-nums;white-space:nowrap}
 .list li.on{background:var(--tile);color:var(--panel);border-color:transparent}
 .list li.past .tm{opacity:.5}
-.wx{background:color-mix(in srgb,var(--panel) var(--ga,55%),transparent);backdrop-filter:blur(12px);border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:20px;padding:18px 24px;justify-content:space-between;display:flex;align-items:center;gap:16px clamp(18px,3vw,36px);flex-wrap:wrap}
-.wxNow{display:flex;align-items:center;gap:14px}.wxNow .ic{width:clamp(48px,4.6vw,64px);height:clamp(48px,4.6vw,64px);stroke-width:1.5;color:var(--tile)}.wxNow b{font-size:clamp(40px,4.4vw,60px);font-weight:500;font-variant-numeric:tabular-nums;line-height:1}.wxNow>span:last-child{display:grid;color:var(--mute);font-size:clamp(18px,1.7vw,22px);line-height:1.3}.wxNow small{font-size:clamp(14px,1.2vw,16px)}
-.wxH{display:flex;gap:clamp(16px,2.2vw,30px);flex:1 1 auto;justify-content:space-around;min-width:0}.wxH div{display:grid;justify-items:center;gap:4px;font-size:clamp(19px,1.8vw,24px);font-variant-numeric:tabular-nums}.wxH small{color:var(--mute);font-size:clamp(14px,1.3vw,17px)}.wxH .ic{width:clamp(28px,2.6vw,36px);height:clamp(28px,2.6vw,36px);color:var(--tile)}
+/* ---- widgets: placed in % of the stage, text sized by --k so it fills the box ---- */
+.stage{position:relative;min-height:0;margin-top:clamp(8px,1.5vh,16px)}
+.wg{position:absolute;box-sizing:border-box;border-radius:20px;overflow:hidden;background:color-mix(in srgb,var(--panel) var(--ga,55%),transparent);backdrop-filter:blur(12px);border:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.wg:not(.on){display:none!important}
+.wc{position:absolute;inset:0;box-sizing:border-box;padding:calc(var(--k,1)*14px) calc(var(--k,1)*20px);overflow:hidden;display:flex;flex-direction:column;justify-content:safe center;--k:1}
+#wClock .clock{font-size:calc(var(--k)*140px)}
+#wClock .dates{margin-top:calc(var(--k)*8px);font-size:calc(var(--k)*24px);white-space:nowrap}
+#wClock .note{margin-top:calc(var(--k)*8px);font-size:calc(var(--k)*17px)}
+#wClock .note:empty{display:none}
+#wTimes .wc{padding:calc(var(--k)*8px)}
+#wTimes .list{display:flex;flex-direction:column;height:100%}
+#wTimes .list li{flex:1 1 0;min-height:auto;display:flex;align-items:center;gap:calc(var(--k)*14px);padding:calc(var(--k)*6px) calc(var(--k)*14px);border-radius:calc(var(--k)*12px)}
+#wTimes .list li>*{flex:0 0 auto}#wTimes .nm{margin-inline-end:auto}
+#wTimes .nm{font-size:calc(var(--k)*24px);color:var(--mute);white-space:nowrap}
+#wTimes .tm{font-size:calc(var(--k)*38px);color:var(--ink)}
+#wTimes .bell{width:calc(var(--k)*18px);height:calc(var(--k)*18px)}
+#wTimes li>span:last-child:empty{width:calc(var(--k)*18px)}
+#wTimes li.on .nm,#wTimes li.on .tm{color:var(--panel)}
+.wxIn{cursor:pointer;gap:calc(var(--k)*12px)}
+.wxRow{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--k)*28px);flex-wrap:nowrap}.wxRow>.wxNow{flex:0 0 auto}
+.wxNow{display:flex;align-items:center;gap:calc(var(--k)*12px);white-space:nowrap}
+.wxNow .ic{width:calc(var(--k)*54px);height:calc(var(--k)*54px);stroke-width:1.5;color:var(--tile)}
+.wxNow b{font-size:calc(var(--k)*52px);font-weight:500;font-variant-numeric:tabular-nums;line-height:1}
+.wxTx{display:grid;color:var(--mute);font-size:calc(var(--k)*20px);line-height:1.25}.wxTx small{font-size:calc(var(--k)*14px)}
+.wxH,.wxD{display:flex;gap:calc(var(--k)*20px);justify-content:space-around;flex:1 0 auto;white-space:nowrap}.wxH>*,.wxD>*,.wxNow>*{flex:0 0 auto}
+.wxH:empty,.wxD:empty{display:none}
+.wxH div,.wxD div{display:grid;justify-items:center;gap:calc(var(--k)*3px);font-size:calc(var(--k)*20px);font-variant-numeric:tabular-nums}
+.wxH small,.wxD small{color:var(--mute);font-size:calc(var(--k)*15px)}
+.wxH .ic,.wxD .ic{width:calc(var(--k)*30px);height:calc(var(--k)*30px);color:var(--tile)}
+.wxD .lo{color:var(--mute)}
+#wCam{background:#000;border-color:color-mix(in srgb,var(--line) 70%,transparent)}
+.camPh{align-items:center;justify-content:center;gap:10px;color:#ddd;font-size:16px}.camPh .ic{width:40px;height:40px}
+/* edit mode */
+body.editing .wg.on[hidden]{display:block!important}
+body.editing .wg{outline:2px dashed var(--tile);outline-offset:-2px;cursor:move;touch-action:none;user-select:none}
+body.editing .wg .wc{pointer-events:none}
+.wgh{position:absolute;width:34px;height:34px;z-index:2;touch-action:none}
+.wgh::after{content:"";position:absolute;inset:9px;border-radius:50%;background:var(--tile);box-shadow:0 0 0 3px var(--panel)}
+.wgh.tl{left:-4px;top:-4px;cursor:nwse-resize}.wgh.tr{right:-4px;top:-4px;cursor:nesw-resize}.wgh.bl{left:-4px;bottom:-4px;cursor:nesw-resize}.wgh.br{right:-4px;bottom:-4px;cursor:nwse-resize}
+.wgx{position:absolute;top:10px;right:38px;z-index:2;width:36px;height:36px;border-radius:50%;border:0;background:var(--acc);color:var(--panel);display:grid;place-items:center;cursor:pointer}
+.wgx .ic{width:18px;height:18px}
+.edbar{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:15;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;padding:10px 14px;border-radius:18px;background:var(--panel);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:15px;max-width:94vw}
+.edbar select{width:auto;min-height:44px}
+body.editing .nav{visibility:hidden}
+.np{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:6;width:min(560px,92vw);background:var(--panel)!important;border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.prev{position:fixed;left:50%;transform:translateX(-50%);top:14px;z-index:6;max-width:94vw}
 .lhd{font-size:clamp(15px,1.3vw,18px);color:var(--mute);font-weight:500;letter-spacing:.02em;padding:2px 6px 10px}
 .list.many li{padding:9px 14px}.list.many .nm{font-size:clamp(18px,1.7vw,24px)}.list.many .tm{font-size:clamp(22px,2.3vw,32px)}
 .bell{width:20px;height:20px;opacity:.85}
 .method{font-size:13px;color:var(--mute);margin:10px 6px 0}
-.lcol{display:grid;grid-template-columns:minmax(0,max-content);justify-content:start;gap:16px}.bg.photo~.app .cbox{background:color-mix(in srgb,var(--panel) var(--ga,55%),transparent);backdrop-filter:blur(12px);border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:20px;padding:18px 24px 22px}
+.bg.photo~.app .cbox{background:color-mix(in srgb,var(--panel) var(--ga,55%),transparent);backdrop-filter:blur(12px);border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:20px;padding:18px 24px 22px}
 .bg.photo~.app .next{background:color-mix(in srgb,var(--soft) min(100%,calc(var(--ga,55%) + 10%)),transparent)}
-@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}.clock{font-size:clamp(68px,22vw,150px)}}
+
 </style>
-  <section class="main">
-    <div class="lcol"><div class="cbox">
+  <section class="stage" id="stage">
+    <div class="wg" data-w="clock" id="wClock"><div class="wc">
       <div class="clock" id="clock">--:--</div>
       <div class="dates"><div id="greg"></div><div class="h" id="hijri"></div></div>
       <div class="note" id="occ"></div>
-      <div class="note" id="schedNote"></div>
-      <div class="np" id="np" hidden><button id="npRw" aria-label="Back 10 seconds"><i data-i="rewind"></i></button><button id="npPP" aria-label="Pause"><i data-i="pause"></i></button><div class="npT">Playing <b id="npName"></b><div class="npBar"><i id="npProg"></i></div></div><button id="npX" aria-label="Stop"><i data-i="x"></i></button></div>
-      <div class="prev" id="prev" hidden><span id="prevT"></span><button class="btn" id="prevX">Back to this month</button></div>
-    </div>
-    <div class="wx" id="wx" hidden><div class="wxNow"><span id="wxIc"></span><b id="wxT"></b><span><span id="wxC"></span><small id="wxL"></small></span></div><div class="wxH" id="wxH"></div></div>
-    </div>
-    <div class="card">
-      <div class="lhd" id="lhd" hidden>Tomorrow's times</div>
-      <ul class="list" id="list" aria-label="Today's prayer times"></ul>
-    </div>
+    </div></div>
+    <div class="wg" data-w="weather" id="wx" hidden><div class="wc wxIn" role="button" aria-label="Open the weather app">
+      <div class="wxRow"><div class="wxNow"><span id="wxIc"></span><b id="wxT"></b><span class="wxTx"><span id="wxC"></span><small id="wxL"></small></span></div><div class="wxH" id="wxH"></div></div>
+      <div class="wxD" id="wxD"></div>
+    </div></div>
+    <div class="wg" data-w="times" id="wTimes"><div class="wc"><ul class="list" id="list" aria-label="Prayer times"></ul></div></div>
+    <div class="wg" data-w="camera" id="wCam" hidden><div class="wc camPh"><i data-i="camera"></i><span id="camTxt">Live camera</span></div></div>
   </section>
+  <div class="np" id="np" hidden><button id="npRw" aria-label="Back 10 seconds"><i data-i="rewind"></i></button><button id="npPP" aria-label="Pause"><i data-i="pause"></i></button><div class="npT">Playing <b id="npName"></b><div class="npBar"><i id="npProg"></i></div></div><button id="npX" aria-label="Stop"><i data-i="x"></i></button></div>
+  <div class="prev" id="prev" hidden><span id="prevT"></span><button class="btn" id="prevX">Back to this month</button></div>
+  <div class="edbar" id="edbar" hidden><span>Drag a widget to move it. Pull a corner to resize it.</span><select id="edAdd" aria-label="Add a widget"></select><button class="btn" id="edReset">Reset</button><button class="btn pri" id="edDone"><i data-i="check"></i>Done</button></div>
 
 <style>
+@property --bg{syntax:'<color>';inherits:true;initial-value:#000}@property --panel{syntax:'<color>';inherits:true;initial-value:#000}@property --ink{syntax:'<color>';inherits:true;initial-value:#000}@property --mute{syntax:'<color>';inherits:true;initial-value:#000}@property --tile{syntax:'<color>';inherits:true;initial-value:#000}@property --acc{syntax:'<color>';inherits:true;initial-value:#000}@property --line{syntax:'<color>';inherits:true;initial-value:#000}@property --soft{syntax:'<color>';inherits:true;initial-value:#000}
+html{transition:--bg 2.4s ease,--panel 2.4s ease,--ink 2.4s ease,--mute 2.4s ease,--tile 2.4s ease,--acc 2.4s ease,--line 2.4s ease,--soft 2.4s ease}
 .nav{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:12px 0 calc(18px + env(safe-area-inset-bottom))}
 .nav button{min-height:48px;padding:0 22px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) min(100%,calc(var(--ga,55%) + 10%)),transparent);backdrop-filter:blur(8px);font-size:16px;font-weight:500}
 .nav button:hover{border-color:var(--tile)}
@@ -235,6 +280,11 @@ a{color:var(--tile)}
     <div class="btns"><button class="btn" id="pDel"><i data-i="trash"></i>Remove photo for this month</button></div>
     <div class="msg" id="pMsg"></div>
   </details></fieldset>
+  <fieldset class="sx"><details class="dd"><summary><span class="ddh"><i data-i="grid"></i><span>Widgets</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted">Arrange, resize and choose what's on the clock</span></summary>
+    <p class="muted">Tap Edit layout, then drag a widget to move it and pull a corner to resize it. The text resizes to fit. Landscape and portrait each keep their own layout.</p>
+    <label class="f">Show on the clock</label><div class="tsel" id="wgList"></div>
+    <div class="btns"><button class="btn pri" id="wgEdit"><i data-i="move"></i>Edit layout</button><button class="btn" id="wgReset">Reset layout</button></div>
+  </details></fieldset>
   <fieldset class="sx"><details class="dd"><summary><span class="ddh"><i data-i="pin"></i><span>Location</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted" id="locSub"></span></summary>
     <div class="muted" id="ttState"></div>
     <label class="f" for="sCity">City</label><select id="sCity"></select>
@@ -265,6 +315,15 @@ a{color:var(--tile)}
     <div class="btns"><button class="btn pri" id="cSave"><i data-i="check"></i>Save camera</button><button class="btn" id="cOpen"><i data-i="camera"></i>Open camera</button><button class="btn" id="cReo">Open Reolink app</button></div>
     <div class="msg" id="cMsg"></div>
   </details></fieldset>
+  <fieldset class="sx" id="motSec" hidden><details class="dd"><summary><span class="ddh"><i data-i="eye"></i><span>Motion sensing (experimental)</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted" id="motSub">Wake the screen when someone walks by</span></summary>
+    <p class="muted">Uses the tablet's front camera to notice movement and turn the screen on. Nothing is recorded or sent anywhere; the app only compares tiny low-detail frames on the tablet. It works best with some light in the room.</p>
+    <div class="g2">
+      <div><label class="f" for="sMot">Wake on movement</label><select id="sMot"><option value="off">Off</option><option value="all">All the time</option><option value="night">From sunset to sunrise</option><option value="custom">Between set times</option></select></div>
+      <div><label class="f" for="sMotS">Sensitivity</label><select id="sMotS"><option value="low">Low (big movements)</option><option value="med">Medium</option><option value="high">High (small movements)</option></select></div>
+      <div id="motT" hidden style="grid-column:1/-1"><div class="g2"><div><label class="f" for="sMotA">From</label><input type="time" id="sMotA"></div><div><label class="f" for="sMotB">Until</label><input type="time" id="sMotB"></div></div></div>
+    </div>
+    <div id="motStat"></div>
+  </details></fieldset>
   <fieldset class="sx"><details class="dd"><summary><span class="ddh"><i data-i="monitor"></i><span>Display</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted">Clock format, screen, weather and Hijrī date</span></summary>
 
     <div class="g2">
@@ -273,7 +332,8 @@ a{color:var(--tile)}
       <div><label class="f" for="sAon">Keep the screen on</label><select id="sAon"><option value="none">Only when in use</option><option value="sun">From sunrise to sunset</option><option value="custom">Between set times</option></select></div>
       <div id="aonT" hidden style="grid-column:1/-1"><div class="g2"><div><label class="f" for="sAonA">From</label><input type="time" id="sAonA"></div><div><label class="f" for="sAonB">Until</label><input type="time" id="sAonB"></div></div></div>
       <div id="slpBox" hidden><label class="f" for="sOff">When the clock sleeps</label><select id="sOff"><option value="off">Turn the screen off</option><option value="dim">Keep it on, dimmed</option></select></div>
-      <div><label class="f" for="sWx">Weather</label><select id="sWx"><option value="c">Show in °C</option><option value="f">Show in °F</option><option value="off">Hide</option></select></div>
+      <div><label class="f" for="sWx">Weather units</label><select id="sWx"><option value="c">°C</option><option value="f">°F</option></select></div>
+      <div><label class="f" for="sWxv">Weather shows</label><select id="sWxv"><option value="now">Current conditions only</option><option value="hours">Current and the next 4 hours</option><option value="days">Current and the next 4 days</option><option value="both">Current, next hours and next days</option></select></div>
       <div><label class="f" for="sAdj">Hijrī date adjustment (only when Jaffari dates are unavailable)</label><select id="sAdj"><option value="-2">−2 days</option><option value="-1">−1 day</option><option value="0">None</option><option value="1">+1 day</option><option value="2">+2 days</option></select></div>
     </div>
     <div id="alBox" hidden><label class="f">Adhān wake-up</label><div id="alStat"></div></div>
@@ -311,9 +371,9 @@ body.adhan .bg::after{opacity:.35}
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
-const APP_VERSION='1.19',APP_UPDATED='8 December 2026';
+const APP_VERSION='1.20',APP_UPDATED='9 December 2026';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const I={schedule:'M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5M16 2v4M8 2v4M3 10h5M17.5 17.5 16 16.3V14M22 16a6 6 0 1 1-12 0 6 6 0 0 1 12 0z',moon:'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9zM19 2v4M21 4h-4',sliders:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',camera:'M16 10l5.2-3.5a.5.5 0 0 1 .8.4v10.2a.5.5 0 0 1-.8.4L16 14M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z',expand:'M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3',bell:'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',clock:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',music:'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',palette:'M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.5 3.3A1.7 1.7 0 0 1 12 22zM7.5 10.5h.01M12 7.5h.01M16.5 10.5h.01',pin:'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',table:'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18',monitor:'M2 3h20v14H2zM8 21h8M12 17v4',image:'M3 3h18v18H3zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21',play:'M7 4l13 8-13 8z',stop:'M6 6h12v12H6z',trash:'M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2',plus:'M12 5v14M5 12h14',check:'M20 6 9 17l-5-5',chev:'M6 9l6 6 6-6',rewind:'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',pause:'M6 4h4v16H6zM14 4h4v16h-4z',x:'M18 6 6 18M6 6l12 12'};
+const I={schedule:'M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5M16 2v4M8 2v4M3 10h5M17.5 17.5 16 16.3V14M22 16a6 6 0 1 1-12 0 6 6 0 0 1 12 0z',moon:'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9zM19 2v4M21 4h-4',sliders:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',move:'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3',eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',camera:'M16 10l5.2-3.5a.5.5 0 0 1 .8.4v10.2a.5.5 0 0 1-.8.4L16 14M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z',expand:'M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3',bell:'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',clock:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',music:'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',palette:'M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.5 3.3A1.7 1.7 0 0 1 12 22zM7.5 10.5h.01M12 7.5h.01M16.5 10.5h.01',pin:'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',table:'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18',monitor:'M2 3h20v14H2zM8 21h8M12 17v4',image:'M3 3h18v18H3zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21',play:'M7 4l13 8-13 8z',stop:'M6 6h12v12H6z',trash:'M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2',plus:'M12 5v14M5 12h14',check:'M20 6 9 17l-5-5',chev:'M6 9l6 6 6-6',rewind:'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',pause:'M6 4h4v16H6zM14 4h4v16h-4z',x:'M18 6 6 18M6 6l12 12'};
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
 $$('i[data-i]').forEach(e=>e.outerHTML=ic(e.dataset.i));
 /* Brampton NW 2026 from time.masumeen.org: [fajr, dhuhr, maghrib] in minutes after midnight, standard time (EST). Imsāk = Fajr − 5. */
@@ -343,6 +403,7 @@ const THEMES={
 const MONTHLY=[['mourning','karbala'],['mourning','karbala'],['emerald','madinah'],['sand','skyline'],['tile','skyline'],['night','skyline'],['tile','lanterns'],['tile','lanterns'],['night','lanterns'],['night','lanterns'],['night','mashhad'],['rose','kaabah']];
 /* the family's chosen photo for each Islamic month: [caption, focal point] */
 const PHOTOS=[['Shrine of Imām Ḥusayn (ʿa)','50% 35%'],['Karbalāʾ during Arbaʿīn','50% 35%'],['Masjid an-Nabawī','65% 50%'],['Shrine of al-ʿAskariyyayn (ʿapl), Sāmarrāʾ','60% 40%'],['Moraine Lake, Banff','50% 45%'],['Snow peaks at sunset','60% 40%'],['Under the sea','50% 40%'],['Masjid Jamkarān · photo: Mostafa Meraji, CC BY-SA 4.0','30% 50%'],['Lantern and crescent','60% 50%'],['Mount Sinai under the stars','50% 45%'],['Shrine of Imām ar-Riḍā (ʿa), Mashhad','35% 45%'],['Masjid al-Ḥarām','50% 60%']];
+const PHOTO_PAL=[[["#1e0e0d #2f1614 #f3eded #c7b4b2 #df6867 #e0b285 #572c29 #401e1b #120807 #371715 #0d0505 #d9a648 #faa9a8","#f6efee #fdfcfb #2c1311 #6e5553 #982120 #a66a30 #dfcecd #f2e4e3 #eacdcd #f6efee #60322e #c9963a #fcc5c5"],["#1e0d1e #2e142f #f3edf3 #c7b2c7 #698bdd #e08589 #572957 #401b40 #120712 #371537 #0d050d #d9a648 #a8c0fa","#f6eef6 #fdfbfd #2c112c #6e536e #224496 #a63036 #dfcddf #f2e3f2 #cdd5ea #f6eef6 #602e60 #c9963a #c5d5fc"],["#1b1015 #2a1821 #f3edf0 #c7b2bc #e76f5f #e0bb85 #4f313f #3a222d #10090d #311b26 #0c0609 #d9a648 #fab1a8","#f5f0f2 #fdfbfc #2c111e #6e5360 #9c2a1c #a67630 #dfcdd6 #f2e3ea #ead0cd #f5f0f2 #602e46 #c9963a #fccbc5"],["#1d160e #2c2116 #f3f0ed #c7bdb2 #e7ad5f #e0859f #53402d #3d2e1f #110d08 #342618 #0c0906 #d9a648 #fad7a8","#f6f2ef #fdfcfb #2c1f11 #6e6153 #9c651c #a63052 #dfd6cd #f2ebe3 #eaddcd #f6f2ef #60482e #c9963a #fce4c5"],["#1e0d0d #2f1414 #f3eded #c7b2b3 #ed5a5e #85e0bf #57292a #401b1c #120707 #371516 #0d0505 #d9a648 #faa8aa","#f6eeee #fdfbfb #2c1111 #6e5354 #9c1c1f #30a67c #dfcdce #f2e3e4 #eacdce #f6eeee #602e2f #c9963a #fcc5c6"]],[["#191312 #261e1c #f3eeed #c7b5b2 #d48973 #e0c685 #493a37 #352927 #0f0b0b #2d2220 #0a0807 #d9a648 #fabba8","#f4f1f1 #fdfcfb #2c1511 #6e5753 #8c412b #a68430 #dfd0cd #f2e6e3 #ead4cd #f4f1f1 #60362e #c9963a #fcd1c5"],["#1c130f #2b1d18 #f3eeed #c7b8b2 #edb65a #85bae0 #50392f #3b2821 #110b09 #32211a #0c0806 #d9a648 #fadba8","#f5f1ef #fdfcfb #2c1911 #6e5b53 #9c6c1c #3075a6 #dfd2cd #f2e8e3 #eadfcd #f5f1ef #603d2e #c9963a #fce7c5"],["#161318 #221d25 #f0edf3 #beb2c7 #d18075 #e0bb85 #413946 #2f2933 #0d0b0e #27212b #09080a #d9a648 #fab1a8","#f2f1f3 #fdfbfd #21112c #63536e #8a392e #a67730 #d8cddf #ece3f2 #ead0cd #f2f1f3 #4b2e60 #c9963a #fccbc5"],["#1e0e0d #2f1614 #f3eded #c7b4b2 #eb5b5c #8885e0 #572d29 #401e1b #120807 #371815 #0d0605 #d9a648 #faa8a8","#f6efee #fdfcfb #2c1311 #6e5653 #9c1c1c #3430a6 #dfcfcd #f2e5e3 #eacdcd #f6efee #60332e #c9963a #fcc5c5"],["#131816 #1e2521 #edf3ef #b2c7bc #c6ae80 #d3e085 #3a463f #29332e #0b0e0d #222b26 #080a09 #d9a648 #fadea8","#f1f3f2 #fbfdfc #112c1e #536e60 #7f6739 #95a630 #cddfd6 #e3f2ea #eae0cd #f1f3f2 #2e6046 #c9963a #fce9c5"]],[["#1d130f #2c1d16 #f3efed #c7b9b2 #edb45a #85a6e0 #52382d #3d281f #110b08 #342118 #0c0806 #d9a648 #fadba8","#f6f1ef #fdfcfb #2c1911 #6e5c53 #9c6b1c #305ba6 #dfd3cd #f2e8e3 #eadfcd #f6f1ef #603e2e #c9963a #fce7c5"],["#1e150d #2f2014 #f3f0ed #c7bcb2 #ed9e5a #8ee085 #573e29 #402d1b #120c07 #372515 #0d0905 #d9a648 #facea8","#f6f2ee #fdfcfb #2c1e11 #6e6053 #9c571c #3ca630 #dfd6cd #f2eae3 #eadacd #f6f2ee #60462e #c9963a #fcdec5"],["#1e110d #2f1a14 #f3eeed #c7b7b2 #edab5a #dde085 #573329 #40241b #120a07 #371d15 #0d0705 #d9a648 #fad5a8","#f6f0ee #fdfcfb #2c1711 #6e5953 #9c631c #a2a630 #dfd1cd #f2e7e3 #eaddcd #f6f0ee #603a2e #c9963a #fce3c5"],["#13101b #1d182a #eeedf3 #b7b2c7 #8c80c6 #c185e0 #38314f #28223a #0b0910 #211b31 #08060c #d9a648 #b6a8fa","#f1f0f5 #fcfbfd #18112c #5a536e #45397f #7d30a6 #d2cddf #e7e3f2 #d2cdea #f1f0f5 #3b2e60 #c9963a #cec5fc"],["#130d1e #1d142e #efedf3 #b9b2c7 #ed705a #85b1e0 #382956 #281c40 #0b0712 #211537 #08050d #d9a648 #fab4a8","#f1eef6 #fcfbfd #1a112c #5c536e #9c2f1c #3069a6 #d3cddf #e8e3f2 #ead1cd #f1eef6 #3f2e60 #c9963a #fccdc5"]],[["#1a1312 #271e1b #f3eeed #c7b6b2 #c9a97e #dbe085 #4a3a36 #362926 #0f0b0a #2e221f #0b0807 #d9a648 #fad8a8","#f4f1f0 #fdfcfb #2c1611 #6e5953 #816236 #9fa630 #dfd1cd #f2e6e3 #eadecd #f4f1f0 #60382e #c9963a #fce5c5"],["#1e120d #2f1c14 #f3efed #c7b9b2 #eb8d5b #e0d085 #573729 #40271b #120b07 #372015 #0d0705 #d9a648 #fac4a8","#f6f1ee #fdfcfb #2c1a11 #6e5c53 #9c481c #a69130 #dfd3cd #f2e8e3 #ead7cd #f6f1ee #603e2e #c9963a #fcd8c5"],["#191512 #27201c #f3efed #c7bab2 #d3af74 #b9e085 #493d36 #362c26 #0f0c0a #2d241f #0b0807 #d9a648 #fadba8","#f4f2f1 #fdfcfb #2c1b11 #6e5d53 #8b682c #74a630 #dfd4cd #f2e9e3 #eadfcd #f4f2f1 #60412e #c9963a #fce7c5"],["#131916 #1d2521 #edf3f0 #b2c7bc #71c6d5 #e0ba85 #384740 #28342e #0b0f0d #212c26 #080a09 #d9a648 #a8eefa","#f1f4f2 #fbfdfc #112c1e #536e61 #2a7e8e #a67530 #cddfd6 #e3f2ea #cde5ea #f1f4f2 #2e6047 #c9963a #c5f3fc"],["#141c0f #1f2b17 #eff3ed #bbc7b2 #9eca7c #85e089 #3d512e #2b3c20 #0c1108 #243319 #080c06 #d9a648 #ccfaa8","#f2f5ef #fcfdfb #1c2c11 #5f6e53 #578335 #30a636 #d5dfcd #e9f2e3 #d9eacd #f2f5ef #43602e #c9963a #ddfcc5"]],[["#0e1d18 #162c25 #edf3f1 #b2c7c1 #64bbe2 #8598e0 #2d5347 #1f3d33 #08110e #18342b #060c0a #d9a648 #a8e1fa","#eff6f3 #fbfdfd #112c24 #536e66 #1d749b #3049a6 #cddfd9 #e3f2ed #cde1ea #eff6f3 #2e6050 #c9963a #c5ebfc"],["#11161a #1a2228 #edf0f3 #b2bec7 #789fce #e0b885 #33414c #242f38 #0a0d10 #1d2730 #07090b #d9a648 #a8cdfa","#f0f3f4 #fbfdfd #11202c #53636e #315887 #a67230 #cdd7df #e3ecf2 #cddaea #f0f3f4 #2e4b60 #c9963a #c5defc"],["#0d111e #14192f #edeef3 #b2b6c7 #ea955d #85abe0 #293257 #1b2340 #070912 #151c37 #05070d #d9a648 #fac9a8","#eef0f6 #fbfcfd #11172c #53596e #9c4e1c #3061a6 #cdd1df #e3e6f2 #ead8cd #eef0f6 #2e3960 #c9963a #fcdbc5"],["#10181c #18242a #edf1f3 #b2c1c7 #75a8d2 #858be0 #30454f #22333a #090e11 #1b2b32 #060a0c #d9a648 #a8d5fa","#f0f3f5 #fbfdfd #11242c #53666e #2d608a #3038a6 #cddadf #e3edf2 #cdddea #f0f3f5 #2e5160 #c9963a #c5e3fc"],["#151219 #201c27 #efedf3 #bab2c7 #d8af6e #858ee0 #3d3649 #2c2636 #0c0a0f #241f2d #08070b #d9a648 #fadba8","#f2f1f4 #fcfbfd #1b112c #5d536e #916827 #303ca6 #d4cddf #e9e3f2 #eadfcd #f2f1f4 #402e60 #c9963a #fce7c5"]],[["#1b0e1d #2a162d #f2edf3 #c5b2c7 #6970de #e08598 #4e2c53 #3a1e3e #100812 #311735 #0b050c #d9a648 #a8adfa","#f5eff6 #fdfbfd #29112c #6b536e #212896 #a63049 #ddcddf #f0e3f2 #cdcfea #f5eff6 #5a2e60 #c9963a #c5c8fc"],["#1e0d16 #2f1422 #f3edf0 #c7b2be #ed5a9d #e08685 #572942 #401b30 #12070d #371528 #0d0509 #d9a648 #faa8ce","#f6eef3 #fdfbfd #2c1120 #6e5362 #9c1c57 #a63330 #dfcdd7 #f2e3eb #eacdda #f6eef3 #602e4a #c9963a #fcc5de"],["#1e0d0d #2f1414 #f3eded #c7b2b2 #ed5a7a #e0c385 #572929 #401c1b #120707 #371515 #0d0505 #d9a648 #faa8ba","#f6eeee #fdfbfb #2c1111 #6e5453 #9c1c38 #a68030 #dfcdcd #f2e4e3 #eacdd3 #f6eeee #602f2e #c9963a #fcc5d1"],["#1e0d1a #2f1428 #f3edf1 #c7b2c2 #a57acd #e09885 #57294b #401b37 #12070f #37152e #0d050b #d9a648 #d3a8fa","#f6eef4 #fdfbfd #2c1125 #6e5367 #5d3285 #a64930 #dfcdda #f2e3ee #dccdea #f6eef4 #602e53 #c9963a #e1c5fc"],["#1b1015 #291921 #f3edf0 #c7b2bc #e16a66 #e0b485 #4e323f #39222d #10090d #311c26 #0b0609 #d9a648 #faaaa8","#f5f0f2 #fdfbfc #2c111e #6e5360 #99221e #a66d30 #dfcdd6 #f2e3ea #eacecd #f5f0f2 #602e46 #c9963a #fcc7c5"]],[["#0d1e1d #142f2c #edf3f2 #b2c7c6 #5ae4ed #85afe0 #295753 #1b403e #071212 #153735 #050d0c #d9a648 #a8f6fa","#eef6f6 #fbfdfd #112c2a #536e6c #1c959c #3067a6 #cddfde #e3f2f1 #cde8ea #eef6f6 #2e605c #c9963a #c5f9fc"],["#0d1a1e #14282f #edf1f3 #b2c2c7 #5aaced #e0b185 #294c57 #1b3740 #071012 #152f37 #050b0d #d9a648 #a8d6fa","#eef4f6 #fbfdfd #11262c #53686e #1c649c #a66930 #cddbdf #e3eef2 #cdddea #eef4f6 #2e5460 #c9963a #c5e4fc"],["#15111a #201a28 #efedf3 #bbb2c7 #dbab6c #dce085 #3e344b #2d2537 #0c0a10 #251e2f #09070b #d9a648 #fad7a8","#f2f0f4 #fcfbfd #1d112c #5f536e #936424 #a0a630 #d5cddf #eae3f2 #eaddcd #f2f0f4 #442e60 #c9963a #fce4c5"],["#1a1511 #28201a #f3efed #c7bbb2 #dfa868 #dee085 #4b3e34 #372c24 #100c0a #2f251e #0b0907 #d9a648 #fad5a8","#f4f2f0 #fdfcfb #2c1c11 #6e5e53 #976120 #a3a630 #dfd5cd #f2e9e3 #eaddcd #f4f2f0 #60432e #c9963a #fce3c5"],["#1c1410 #2a1e18 #f3efed #c7bab2 #edb75a #d6e085 #503b30 #3b2a21 #110c09 #32231a #0c0806 #d9a648 #fadca8","#f5f1ef #fdfcfb #2c1b11 #6e5d53 #9c6d1c #98a630 #dfd4cd #f2e9e3 #eadfcd #f5f1ef #60402e #c9963a #fce8c5"]],[["#0e141d #161f2d #edeff3 #b2bbc7 #6081e7 #afe085 #2c3c53 #1e2b3e #080c12 #182335 #05080c #d9a648 #a8bcfa","#eff2f6 #fbfcfd #111c2c #535e6e #1c3b9c #66a630 #cdd4df #e3e9f2 #cdd4ea #eff2f6 #2e4260 #c9963a #c5d3fc"],["#0d161e #14212f #edf0f3 #b2bdc7 #5f99e7 #e0cb85 #294057 #1b2e40 #070d12 #152737 #05090d #d9a648 #a8cbfa","#eef2f6 #fbfcfd #111f2c #53616e #1c529c #a68b30 #cdd6df #e3ebf2 #cdd9ea #eef2f6 #2e4860 #c9963a #c5dcfc"],["#0d191e #14272f #edf1f3 #b2c1c7 #5ab1ed #858fe0 #294a57 #1b3640 #070f12 #152e37 #050b0d #d9a648 #a8d9fa","#eef4f6 #fbfdfd #11242c #53676e #1c689c #303ea6 #cddadf #e3eef2 #cddeea #eef4f6 #2e5260 #c9963a #c5e6fc"],["#12181a #1b2427 #edf1f3 #b2c2c7 #dfa267 #c3e085 #35454a #263236 #0a0e0f #1e2a2e #070a0b #d9a648 #fad0a8","#f0f3f4 #fbfdfd #11262c #53686e #985b20 #80a630 #cddbdf #e3eef2 #eadbcd #f0f3f4 #2e5460 #c9963a #fce0c5"],["#1e1b0d #2f2914 #f3f1ed #c7c3b2 #dab76c #d2e085 #574d29 #40381b #121007 #373015 #0d0b05 #d9a648 #fae0a8","#f6f4ee #fdfdfb #2c2611 #6e6853 #937025 #93a630 #dfdbcd #f2efe3 #eae0cd #f6f4ee #60552e #c9963a #fceac5"]],[["#0d151e #14202f #edeff3 #b2bcc7 #5aaaed #e0a585 #293e57 #1b2c40 #070c12 #152537 #05090d #d9a648 #a8d5fa","#eef2f6 #fbfcfd #111d2c #53606e #1c629c #a65a30 #cdd5df #e3eaf2 #cdddea #eef2f6 #2e4560 #c9963a #c5e3fc"],["#1c0f12 #2b171b #f3edee #c7b2b6 #edac5a #85c3e0 #502f36 #3b2026 #11090a #331a1f #0c0607 #d9a648 #fad6a8","#f5eff0 #fdfbfc #2c1116 #6e5359 #9c641c #3081a6 #dfcdd1 #f2e3e6 #eaddcd #f5eff0 #602e38 #c9963a #fce4c5"],["#10121b #191c29 #edeef3 #b2b6c7 #d49872 #85c3e0 #32374e #222639 #090a10 #1c1f31 #06070b #d9a648 #fac8a8","#f0f1f5 #fbfcfd #11162c #53586e #8d512b #3080a6 #cdd0df #e3e6f2 #ead8cd #f0f1f5 #2e3760 #c9963a #fcdac5"],["#1d170e #2d2315 #f3f0ed #c7beb2 #dba66c #e0e085 #54432c #3e301e #120e08 #352917 #0c0905 #d9a648 #fad3a8","#f6f3ef #fdfdfb #2c2111 #6e6353 #935f24 #a5a630 #dfd8cd #f2ece3 #eadccd #f6f3ef #604b2e #c9963a #fce2c5"],["#1b1610 #292119 #f3f0ed #c7bdb2 #c6a180 #e0dc85 #4e4032 #392e23 #100d09 #31261c #0b0907 #d9a648 #facea8","#f5f2f0 #fdfcfb #2c1f11 #6e6153 #7f5a39 #a6a030 #dfd6cd #f2ebe3 #eadacd #f5f2f0 #60482e #c9963a #fcdfc5"]],[["#1d0e1a #2d1628 #f3edf2 #c7b2c3 #dd966a #85b4e0 #542c4c #3e1e38 #120810 #35172f #0c050b #d9a648 #fac8a8","#f6eff4 #fdfbfd #2c1127 #6e5369 #954f22 #306ca6 #dfcddc #f2e3ef #ead8cd #f6eff4 #602e56 #c9963a #fcdac5"],["#1c1e0d #2a2f14 #f2f3ed #c4c7b2 #e9a25d #85e0aa #505729 #3b401b #111207 #323715 #0c0d05 #d9a648 #fad1a8","#f5f6ee #fdfdfb #282c11 #6a6e53 #9c5b1c #30a660 #dcdfcd #f0f2e3 #eadbcd #f5f6ee #59602e #c9963a #fce0c5"],["#1e110e #2d1a15 #f3eeed #c7b7b2 #eda25a #85ade0 #54342b #3f241d #120a08 #361e17 #0d0705 #d9a648 #fad0a8","#f6f0ef #fdfcfb #2c1711 #6e5953 #9c5b1c #3064a6 #dfd1cd #f2e7e3 #eadbcd #f6f0ef #60392e #c9963a #fce0c5"],["#1e1c0d #2f2b14 #f3f2ed #c7c4b2 #edb85a #ade085 #575129 #403c1b #121107 #373315 #0d0c05 #d9a648 #fadda8","#f6f5ee #fdfdfb #2c2911 #6e6b53 #9c6e1c #63a630 #dfddcd #f2f0e3 #eadfcd #f6f5ee #605a2e #c9963a #fce8c5"],["#0f121d #161c2c #edeef3 #b2b8c7 #d67073 #85d0e0 #2d3752 #1f273d #080b11 #192034 #06070c #d9a648 #faa8aa","#eff1f5 #fbfcfd #11182c #535b6e #8f292b #3091a6 #cdd2df #e3e7f2 #eacdce #eff1f5 #2e3c60 #c9963a #fcc5c6"]],[["#151b10 #212919 #f0f3ed #bcc7b2 #e5b862 #a4e085 #3f4e32 #2d3922 #0d1009 #26311c #090b06 #d9a648 #fadea8","#f2f5f0 #fcfdfb #1e2c11 #606e53 #9c701c #58a630 #d6dfcd #eaf2e3 #eae0cd #f2f5f0 #47602e #c9963a #fce9c5"],["#1a111a #281a28 #f3edf3 #c7b2c7 #e1a066 #85a9e0 #4b344c #372438 #100a10 #2f1d2f #0b070b #d9a648 #facfa8","#f4f0f4 #fdfbfd #2c112c #6e536e #99581e #305fa6 #dfcddf #f1e3f2 #eadacd #f4f0f4 #5f2e60 #c9963a #fcdfc5"],["#0e1b1d #16292d #edf2f3 #b2c4c7 #6ec1d8 #85a0e0 #2c4e53 #1e393e #081012 #183135 #060b0c #d9a648 #a8e8fa","#eff5f6 #fbfdfd #11292c #536b6e #277991 #3054a6 #cddddf #e3f0f2 #cde3ea #eff5f6 #2e5a60 #c9963a #c5f0fc"],["#1a1611 #28211b #f3f0ed #c7bcb2 #ecb75a #d6e085 #4b3f34 #372e25 #100d0a #2f261e #0b0907 #d9a648 #fadca8","#f4f2f0 #fdfcfb #2c1e11 #6e6153 #9c6d1c #98a630 #dfd6cd #f2eae3 #eadfcd #f4f2f0 #60472e #c9963a #fce8c5"],["#101b17 #182a24 #edf3f1 #b2c7c0 #5faee7 #e0c585 #314f44 #223a31 #09100e #1b3129 #060c0a #d9a648 #a8d8fa","#f0f5f3 #fbfdfd #112c23 #536e65 #1c669c #a68330 #cddfd9 #e3f2ed #cddeea #f0f5f3 #2e604f #c9963a #c5e5fc"]],[["#1b1114 #291a1e #f3edee #c7b2b8 #ce7979 #e0b185 #4c333b #38242a #100a0b #301d22 #0b0708 #d9a648 #faa8a8","#f4f0f1 #fdfbfc #2c1119 #6e535b #863131 #a66930 #dfcdd3 #f2e3e8 #eacdcd #f4f0f1 #602e3d #c9963a #fcc5c5"],["#1b1a10 #2a2719 #f3f2ed #c7c4b2 #c6bc80 #c2e085 #4e4a31 #3a3622 #100f09 #312e1b #0c0b06 #d9a648 #faeea8","#f5f4f0 #fdfdfb #2c2811 #6e6a53 #7f7439 #7fa630 #dfdccd #f2f0e3 #eae5cd #f5f4f0 #60592e #c9963a #fcf4c5"],["#181413 #251f1e #f3eeed #c7b6b2 #c6ad80 #d6e085 #463c3a #332b29 #0e0c0b #2b2322 #0a0808 #d9a648 #fadca8","#f3f2f1 #fdfcfb #2c1611 #6e5953 #7f6539 #98a630 #dfd1cd #f2e6e3 #eadfcd #f3f2f1 #60382e #c9963a #fce8c5"],["#151912 #20271c #eff3ed #bac7b2 #e4b362 #85e09c #3e4936 #2c3526 #0c0f0a #252d1f #090b07 #d9a648 #fadba8","#f2f4f1 #fcfdfb #1b2c11 #5e6e53 #9c6b1c #30a64f #d4dfcd #e9f2e3 #eadfcd #f2f4f1 #42602e #c9963a #fce7c5"],["#1c1510 #2b2018 #f3efed #c7bbb2 #ed995a #c0e085 #503d30 #3b2c21 #110c09 #32251a #0c0906 #d9a648 #facca8","#f5f2ef #fdfcfb #2c1d11 #6e5f53 #9c531c #7ca630 #dfd5cd #f2eae3 #ead9cd #f5f2ef #60442e #c9963a #fcddc5"]]];
 const photoURL=m=>'bg/month-'+String(m).padStart(2,'0')+'.jpg';
 const photoList=m=>[photoURL(m),...[2,3,4,5].map(n=>'bg/bg-'+String(m).padStart(2,'0')+'-'+n+'.jpg')];
 const FALLBK="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('/bg/','/')}";
@@ -358,7 +419,7 @@ function showPhoto(bg,url,pos){
 
 const store={get(k,d){try{const v=localStorage.getItem('mihrab.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mihrab.'+k,JSON.stringify(v))}catch(e){}}};
 let devTz='America/Toronto';try{devTz=Intl.DateTimeFormat().resolvedOptions().timeZone||devTz}catch(e){}
-const S=Object.assign({city:'Brampton NW',lat:43.745,lng:-79.8,tz:'America/Toronto',fmt:'12',adj:0,az:{imsak:false,fajr:true,dhuhr:true,maghrib:true},snd:'chime',sleep:30,scr:'off',rot:60,tr:45,aon:'none',aonA:'07:00',aonB:'22:00',wx:'c',show:['imsak','fajr','dhuhr','maghrib'],mode:'auto',theme:'month',bgm:'scene',
+const S=Object.assign({city:'Brampton NW',lat:43.745,lng:-79.8,tz:'America/Toronto',fmt:'12',adj:0,az:{imsak:false,fajr:true,dhuhr:true,maghrib:true},snd:'chime',sleep:30,scr:'off',wxv:'hours',mot:'off',motS:'med',motA:'21:00',motB:'07:00',rot:60,tr:45,aon:'none',aonA:'07:00',aonB:'22:00',wx:'c',show:['imsak','fajr','dhuhr','maghrib'],mode:'auto',theme:'month',bgm:'scene',
   sched:[{id:'ahd',name:'Duʿāʾ ʿAhd',rec:'',mode:'fajr',off:10,time:'06:30',days:[0,1,2,3,4,5,6],on:true}]},store.get('settings2',{}));
 if(!S.v3){S.bgm='cal';S.v3=1}
 const save=()=>{store.set('settings2',S);setTimeout(()=>{try{pushAlarms()}catch(e){}},0)};
@@ -455,7 +516,9 @@ const mq=matchMedia('(prefers-color-scheme: dark)');
 const isDark=()=>S.mode==='dark'||(S.mode==='auto'&&(document.documentElement.dataset.theme?document.documentElement.dataset.theme==='dark':mq.matches));
 let bgURL=null,bgKey='';
 async function applyTheme(){
-  const m=S._m||1,dk=isDark(),th=THEMES[S.theme==='month'?MONTHLY[m-1][0]:S.theme]||THEMES.tile,pal=th[dk?'dark':'light'],st=document.documentElement.style;
+  const m=S._m||1,dk=isDark(),th=THEMES[S.theme==='month'?MONTHLY[m-1][0]:S.theme]||THEMES.tile,st=document.documentElement.style;
+  /* "Match the background": with the photo backgrounds, take the colours from the photo on screen */
+  const pal=S.theme==='month'&&S.bgm==='cal'?P(PHOTO_PAL[m-1][rotIdx()][dk?0:1]):th[dk?'dark':'light'];
   for(const k of K)st.setProperty('--'+k,pal[k]);st.setProperty('--stars',dk?'.85':'0');st.colorScheme=dk?'dark':'light';
   const bg=$('#bg');let key=S.bgm+m;
   if(S.bgm==='photo'){const b=(await iget('bg-'+m))||(await iget('bg-0'));if(b){key+='p'+b.size;if(key!==bgKey){if(bgURL)URL.revokeObjectURL(bgURL);bgURL=URL.createObjectURL(b);bg.className='bg photo';bg.innerHTML=`<img alt="" src="${bgURL}">`}bgKey=key;return}}
@@ -484,9 +547,10 @@ function recompute(now){
 function renderList(now){
   const L=loc();let D=T,SR=ALLROWS.filter(r=>S.show.includes(r[0])&&T[r[0]]),nxt=SR.map(r=>r[0]).find(k=>T[k]>now);
   const tom=!nxt&&TT&&!location.hash;if(tom){D=TT;SR=ALLROWS.filter(r=>S.show.includes(r[0])&&TT[r[0]]);nxt=SR.some(r=>r[0]==='fajr')?'fajr':(SR[0]||[])[0]}
-  $('#lhd').hidden=!tom;
   $('#list').classList.toggle('many',SR.length>5);
+  $('#list').style.setProperty('--rows',SR.length);
   $('#list').innerHTML=SR.map(([k,n])=>`<li class="${k===nxt?'on ':''}${D[k]<=now?'past':''}"><span class="nm">${n}</span><span class="tm">${fmtT(D[k],L.tz)}</span>${S.az[k]?'<svg class="bell" viewBox="0 0 24 24" aria-label="Alert on"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.4-2h-4.8a2.5 2.5 0 0 0 2.4 2Zm7-6V11a7 7 0 0 0-5.5-6.8V3.5a1.5 1.5 0 0 0-3 0v.7A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg>':'<span></span>'}</li>`).join('');
+  fitSoon();
 }
 function inDays(n){
   const pl=(v,w)=>v+' '+w+(v===1?'':'s');let mo=0,wk,d=n;
@@ -497,12 +561,13 @@ function inDays(n){
 }
 function renderOcc(L){
   const u=upcoming;
-  $('#occ').innerHTML=u.filter(e=>e.i<=1).map(e=>(e.i?'Tomorrow: ':'Today: ')+'<b>'+esc(e.t)+'</b>').join('<br>');
+  $('#occ').innerHTML=u.filter(e=>e.i<=1).map(e=>(e.i?'Tomorrow: ':'Today: ')+'<b>'+esc(e.t)+'</b>').join('<br>');fitSoon();
   $('#olist').innerHTML=u.map(e=>`<li class="${e.i===0?'today':''}"><span class="t">${e.t}</span><span class="d">${hstr(e.h)} · ${new Intl.DateTimeFormat('en-GB',{timeZone:L.tz,weekday:'short',day:'numeric',month:'short',year:'numeric'}).format(e.dt)}</span><span class="c">${e.i===0?'Today':e.i===1?'Tomorrow':inDays(e.i)}</span></li>`).join('')||'<li class="muted">No dates found. This browser may not support the Hijrī calendar.</li>';
 }
 
 /* ---- schedules ---- */
-function schedAt(s,times,y,m,d,tz){if(s.mode==='time'){const[h,mi]=(s.time||'00:00').split(':').map(Number);return zoned(y,m,d,h*60+mi,tz)}return new Date(times[s.mode].getTime()+(+s.off||0)*6e4)}
+function schedAt(s,times,y,m,d,tz){if(s.mode==='time'){const[h,mi]=(s.time||'00:00').split(':').map(Number);return zoned(y,m,d,h*60+mi,tz)}
+  const before=s.mode.endsWith('-'),k=before?s.mode.slice(0,-1):s.mode;return new Date(times[k].getTime()+(before?-1:1)*(+s.off||0)*6e4)}
 function nextSched(now){
   const L=loc(),[y,m,d]=ymd(now,L.tz),tm=new Date(Date.UTC(y,m-1,d)+36e5*36),[y2,m2,d2]=ymd(tm,L.tz);let best=null;
   for(const s of S.sched){if(!s.on||!s.rec)continue;for(const[tt,Y,M,D,dt]of[[T,y,m,d,now],[TT,y2,m2,d2,tm]]){if(!s.days.includes(wday(dt,L.tz)))continue;const at=schedAt(s,tt,Y,M,D,L.tz);if(at>now&&(!best||at<best.at))best={s,at,tom:dt===tm};}}
@@ -543,7 +608,15 @@ $('#test').onclick=()=>{unlock();playAdhan('test')};$('#stopT').onclick=()=>{sto
 
 /* ---- screen sleep ---- */
 const sleepEl=$('#sleep');let idleT=0,wl=null;
-const busy=()=>$('#play').classList.contains('open')||!dua.paused;
+let editing=false;
+const busy=()=>editing||$('#play').classList.contains('open')||!dua.paused;
+function winAt(day,A,B){if(!day||!day.fajr)return null;const L=loc(),[y,m,d]=ymd(new Date(day.fajr.getTime()),L.tz),mins=t=>{const[a,b]=String(t).split(':').map(Number);return a*60+(b||0)};
+  let a=mins(A),b=mins(B);if(b<=a)b+=1440;return[zoned(y,m,d,a,L.tz),zoned(y,m,d,b,L.tz)]}
+function pushMotion(){const A=window.MihrabApp;if(!A||!A.setMotion||!T||!TT)return;const mo=S.mot||'off',D=864e5;let win=[];
+  if(mo==='all')win=[[0,8.64e15]];
+  else if(mo==='night')win=[[T.sunset.getTime()-D,T.sunrise.getTime()],[T.sunset.getTime(),TT.sunrise.getTime()],[TT.sunset.getTime(),TT.sunrise.getTime()+D]];
+  else if(mo==='custom')win=[{fajr:new Date(T.fajr.getTime()-D)},T,TT].map(d=>winAt(d,S.motA,S.motB)).filter(Boolean).map(w=>[w[0].getTime(),w[1].getTime()]);
+  try{A.setMotion(JSON.stringify({on:mo!=='off',sens:S.motS||'med',win}))}catch(e){}}
 function aonWindow(day){/* [start,end] Dates of the always-on window for the given day's times */
   if(S.aon==='sun')return day&&day.sunrise&&day.sunset?[day.sunrise,day.sunset]:null;
   if(S.aon!=='custom'||!day||!day.fajr)return null;
@@ -581,27 +654,33 @@ const wic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${
 const deg=v=>String(Math.round(v)||0).replace('-','−')+'°';
 let WX=null,wxAt=0,wxKey='';
 async function loadWx(){const L=loc(),u=S.wx==='f'?'fahrenheit':'celsius',key=L.lat+','+L.lng+u;wxKey=key;wxAt=Date.now();
-  try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${L.lat}&longitude=${L.lng}&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day&forecast_days=2&timezone=auto&temperature_unit=${u}`);
+  try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${L.lat}&longitude=${L.lng}&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=6&timezone=auto&temperature_unit=${u}`);
     if(!r.ok)return;const j=await r.json();if(key===wxKey&&j.current){WX=j;WX._at=Date.now();renderWx()}}catch(e){}}
-function renderWx(){const box=$('#wx');if(S.wx==='off'||!WX||Date.now()-WX._at>3*36e5){box.hidden=true;return}
+function renderWx(){const box=$('#wx');if(!WX||Date.now()-WX._at>3*36e5){box.hidden=true;return}
   const c=WX.current,[ci,ct]=wxKind(c.weather_code,c.is_day),h=WX.hourly,nowS=c.time.slice(0,13),out=[];
   for(let i=0;i<h.time.length&&out.length<4;i++)if(h.time[i].slice(0,13)>nowS)out.push(i);
   const lab=t=>{const hr=+t.slice(11,13);return S.fmt==='12'?(hr%12||12)+(hr<12?' AM':' PM'):String(hr).padStart(2,'0')+':00'};
   $('#wxIc').innerHTML=wic(ci);$('#wxT').textContent=deg(c.temperature_2m);$('#wxC').textContent=ct;$('#wxL').textContent=loc().name;
-  $('#wxH').innerHTML=out.map(i=>`<div><small>${lab(h.time[i])}</small>${wic(wxKind(h.weather_code[i],h.is_day[i])[0])}<span>${deg(h.temperature_2m[i])}</span></div>`).join('');
-  box.hidden=false}
+  const v=S.wxv||'hours',dd=WX.daily;
+  $('#wxH').innerHTML=v==='hours'||v==='both'?out.map(i=>`<div><small>${lab(h.time[i])}</small>${wic(wxKind(h.weather_code[i],h.is_day[i])[0])}<span>${deg(h.temperature_2m[i])}</span></div>`).join(''):'';
+  const today=c.time.slice(0,10),days=dd?dd.time.map((t,i)=>i).filter(i=>dd.time[i]>today).slice(0,v==='both'?5:4):[];
+  const dn=t=>new Date(t+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',timeZone:'UTC'});
+  $('#wxD').innerHTML=(v==='days'||v==='both')&&dd?days.map(i=>`<div><small>${dn(dd.time[i])}</small>${wic(wxKind(dd.weather_code[i],1)[0])}<span>${deg(dd.temperature_2m_max[i])} <span class="lo">${deg(dd.temperature_2m_min[i])}</span></span></div>`).join(''):'';
+  /* current + days on one line, unless both rows are wanted */
+  const row=$('#wx .wxRow');if(v==='days'){row.appendChild($('#wxD'))}else{$('#wx .wxIn').appendChild($('#wxD'))}
+  box.hidden=false;fitSoon()}
 function tick(){
   const now=new Date(),L=loc(),[y,m,d]=ymd(now,L.tz);
   if(`${y}-${m}-${d}`!==dayKey){const first=!dayKey;recompute(now);if(!first)loadData()}
   const t=fmtT(now,L.tz),ap=t.match(/\s?(AM|PM)$/);
-  $('#clock').innerHTML=(ap?t.replace(ap[0],''):t)+(ap?`<small>${ap[1]}</small>`:'');
+  {const h=(ap?t.replace(ap[0],''):t)+(ap?`<small>${ap[1]}</small>`:'');if($('#clock').innerHTML!==h){$('#clock').innerHTML=h;fitSoon()}}
   {const g=parts(now,L.tz,{weekday:'long',day:'numeric',month:'long',year:'numeric'}),dn=+g.day,sf=dn%100>=11&&dn%100<=13?'th':['th','st','nd','rd'][dn%10]||'th';$('#greg').innerHTML=`${esc(g.weekday)}, ${esc(g.month)} ${dn}<sup>${sf}</sup> ${esc(g.year)}`}
   $('#hijri').textContent=hstr(hijri(now,L.tz));
-  const ns=nextSched(now);$('#schedNote').innerHTML=ns?`Scheduled: <b>${esc(ns.s.name)}</b> at ${fmtT(ns.at,L.tz)}${ns.tom?' tomorrow':''}`:'';
   for(const k of ROWS.map(r=>r[0])){const key=dayKey+k,dt=now-T[k];if(S.az[k]&&dt>=0&&dt<9e4&&!fired[key]){fired[key]=1;store.set('fired',fired);playAdhan(k);renderList(now)}}
   for(const sc of S.sched){if(!sc.on||!sc.rec||!sc.days.includes(wday(now,L.tz)))continue;const key=dayKey+'s'+sc.id,dt=now-schedAt(sc,T,y,m,d,L.tz);if(dt>=0&&dt<9e4&&!fired[key]){fired[key]=1;store.set('fired',fired);playRec(sc.rec,sc.name)}}
+  syncCam();
   if(now.getSeconds()===0){renderList(now);if(S.bgm==='cal'||S.bgm==='photo')applyTheme();if(sleepEl.classList.contains('on')&&inAlwaysOn(now))wake()}
-  if(S.wx!=='off'){const L2=loc(),k2=L2.lat+','+L2.lng+(S.wx==='f'?'fahrenheit':'celsius');if(k2!==wxKey||Date.now()-wxAt>9e5)loadWx()}
+  if($('#wx').classList.contains('on')){const L2=loc(),k2=L2.lat+','+L2.lng+(S.wx==='f'?'fahrenheit':'celsius');if(k2!==wxKey||Date.now()-wxAt>9e5)loadWx()}
   renderWx();
 }
 
@@ -622,8 +701,8 @@ function renderSched(){
   $('#slist').innerHTML=S.sched.map((s,i)=>`<div class="sc${s.on&&s.rec?'':' off'}" data-i="${i}">
    <div class="hd"><input type="text" data-k="name" value="${esc(s.name)}" aria-label="Name"><label class="sw"><input type="checkbox" data-k="on"${s.on?' checked':''}> On</label></div>
    <label class="f">Recording</label><select data-k="rec">${recOpts(s.rec)}</select>
-   <div class="g2"><div><label class="f">When</label><select data-k="mode">${[['time','At a set time'],['imsak','After Imsāk'],['fajr','After Fajr'],['dhuhr','After Ẓuhr'],['maghrib','After Maghrib']].map(([v,n])=>`<option value="${v}"${s.mode===v?' selected':''}>${n}</option>`).join('')}</select></div>
-   <div>${s.mode==='time'?`<label class="f">Time</label><input type="time" data-k="time" value="${esc(s.time)}">`:`<label class="f">Minutes after</label><input type="number" min="0" max="240" data-k="off" value="${+s.off||0}">`}</div></div>
+   <div class="g2"><div><label class="f">When</label><select data-k="mode">${[['time','At a set time'],...[['imsak','Imsāk'],['fajr','Fajr'],['dhuhr','Ẓuhr'],['maghrib','Maghrib']].flatMap(([k,n])=>[[k+'-','Before '+n],[k,'After '+n]])].map(([v,n])=>`<option value="${v}"${s.mode===v?' selected':''}>${n}</option>`).join('')}</select></div>
+   <div>${s.mode==='time'?`<label class="f">Time</label><input type="time" data-k="time" value="${esc(s.time)}">`:`<label class="f">Minutes ${s.mode.endsWith('-')?'before':'after'}</label><input type="number" min="0" max="240" data-k="off" value="${+s.off||0}">`}</div></div>
    <label class="f">Days</label><div class="days">${['S','M','T','W','T','F','S'].map((n,d)=>`<button data-day="${d}" aria-pressed="${s.days.includes(d)}" aria-label="${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d]}">${n}</button>`).join('')}</div>
    <div class="btns"><button class="btn" data-act="play">${ic('play')}Play now</button><button class="btn" data-act="del">${ic('trash')}Delete</button></div>
    ${s.rec?'':'<div class="msg">Add a recording below, then choose it here to switch this on.</div>'}</div>`).join('');
@@ -688,13 +767,13 @@ $('#prevX').onclick=()=>{history.replaceState(null,'',location.pathname+location
 
 /* ---- settings ---- */
 $('#sCity').innerHTML='<optgroup label="Your own times"><option>Custom timetable</option></optgroup><optgroup label="Timings from time.masumeen.org">'+MASUMEEN.map(c=>`<option>${c[0]}</option>`).join('')+'</optgroup><optgroup label="Calculated (Jaʿfarī method)">'+CITIES.slice(MASUMEEN.length+1).map(c=>`<option>${c[0]}</option>`).join('')+'<option value="custom">Custom location…</option></optgroup>';
-$('#sTheme').innerHTML='<option value="month">Change with the month</option>'+Object.entries(THEMES).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');
+$('#sTheme').innerHTML='<option value="month">Match the background</option>'+Object.entries(THEMES).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');
 $('#pMonth').innerHTML='<option value="0">Every month (when none is set)</option>'+MONTHS.map((n,i)=>`<option value="${i+1}">${n}</option>`).join('');
 $('#sShow').innerHTML=ALLROWS.map(([k,n])=>`<label><input type="checkbox" data-show="${k}"> ${n}</label>`).join('');
 $('#sAz').innerHTML=ROWS.map(([k,n])=>`<label class="chk"><input type="checkbox" data-az="${k}"> ${k==='imsak'?'Imsāk reminder (chime)':n}</label>`).join('');
 function fillS(){
   $('#sCity').value=CITIES.some(c=>c[0]===S.city)?S.city:'custom';$('#custom').hidden=$('#sCity').value!=='custom';
-  $('#sLat').value=S.lat;$('#sLng').value=S.lng;$('#sTz').value=S.tz;$('#sFmt').value=S.fmt;$('#sRot').value=S.rot;$('#sOp').value=S.tr;$('#sOpV').textContent=S.tr+'%';$('#rotBox').hidden=!(S.bgm==='cal'||S.bgm==='photo');$('#sAon').value=S.aon;$('#sAonA').value=S.aonA;$('#sAonB').value=S.aonB;$('#aonT').hidden=S.aon!=='custom';$('#sOff').value=S.scr||'off';$('#sWx').value=S.wx||'c';$('#sSleep').value=S.sleep||0;$('#sAdj').value=S.adj;
+  $('#sLat').value=S.lat;$('#sLng').value=S.lng;$('#sTz').value=S.tz;$('#sFmt').value=S.fmt;$('#sMot').value=S.mot||'off';$('#sMotS').value=S.motS||'med';$('#sMotA').value=S.motA;$('#sMotB').value=S.motB;$('#motT').hidden=S.mot!=='custom';$('#sRot').value=S.rot;$('#sOp').value=S.tr;$('#sOpV').textContent=S.tr+'%';$('#rotBox').hidden=!(S.bgm==='cal'||S.bgm==='photo');$('#sAon').value=S.aon;$('#sAonA').value=S.aonA;$('#sAonB').value=S.aonB;$('#aonT').hidden=S.aon!=='custom';$('#sOff').value=S.scr||'off';$('#sWx').value=S.wx==='f'?'f':'c';$('#sWxv').value=S.wxv||'hours';$('#sSleep').value=S.sleep||0;$('#sAdj').value=S.adj;
   $('#sMode').value=S.mode;$('#sTheme').value=S.theme;$('#sBg').value=S.bgm;$('#pMonth').value=S._m||1;
   const L=loc(),[y,mo]=ymd(new Date(),L.tz);$('#ttYear').value=mo===12?y+1:y;
   $$('[data-az]').forEach(c=>c.checked=!!S.az[c.dataset.az]);
@@ -704,16 +783,68 @@ function applyS(){
   const c=$('#sCity').value;S.city=c;$('#custom').hidden=c!=='custom';
   S.lat=+$('#sLat').value||0;S.lng=+$('#sLng').value||0;
   const tz=$('#sTz').value.trim();try{new Intl.DateTimeFormat('en',{timeZone:tz});S.tz=tz}catch(e){if(tz)toast('That time zone was not recognised. Try a name like America/Toronto.')}
-  S.fmt=$('#sFmt').value;S.rot=+$('#sRot').value;S.tr=+$('#sOp').value;S.aon=$('#sAon').value;S.aonA=$('#sAonA').value||'07:00';S.aonB=$('#sAonB').value||'22:00';$('#aonT').hidden=S.aon!=='custom';$('#rotBox').hidden=!(S.bgm==='cal'||S.bgm==='photo');applyGlass();S.scr=$('#sOff').value;if(window.MihrabApp&&MihrabApp.sleepMode)MihrabApp.sleepMode(S.scr);S.wx=$('#sWx').value;S.sleep=+$('#sSleep').value;S.adj=+$('#sAdj').value;S.snd=$('#sSnd').value;S.mode=$('#sMode').value;S.theme=$('#sTheme').value;S.bgm=$('#sBg').value;
+  S.fmt=$('#sFmt').value;S.mot=$('#sMot').value;S.motS=$('#sMotS').value;S.motA=$('#sMotA').value||'21:00';S.motB=$('#sMotB').value||'07:00';$('#motT').hidden=S.mot!=='custom';if(window.MihrabApp&&MihrabApp.alarmStatus)setTimeout(()=>{try{renderAlarmStatus()}catch(e){}},400);S.rot=+$('#sRot').value;S.tr=+$('#sOp').value;S.aon=$('#sAon').value;S.aonA=$('#sAonA').value||'07:00';S.aonB=$('#sAonB').value||'22:00';$('#aonT').hidden=S.aon!=='custom';$('#rotBox').hidden=!(S.bgm==='cal'||S.bgm==='photo');applyGlass();S.scr=$('#sOff').value;if(window.MihrabApp&&MihrabApp.sleepMode)MihrabApp.sleepMode(S.scr);S.wx=$('#sWx').value;S.wxv=$('#sWxv').value;renderWx();S.sleep=+$('#sSleep').value;S.adj=+$('#sAdj').value;S.snd=$('#sSnd').value;S.mode=$('#sMode').value;S.theme=$('#sTheme').value;S.bgm=$('#sBg').value;
   $$('[data-az]').forEach(x=>S.az[x.dataset.az]=x.checked);
   const sh=[...$$('[data-show]')].filter(x=>x.checked).map(x=>x.dataset.show);if(sh.length)S.show=sh;else $$('[data-show]').forEach(c=>c.checked=S.show.includes(c.dataset.show));
   save();recompute(new Date());tick();
 }
-$$('#settings select:not(#pMonth):not(#cQ),#settings input:not([type=file]):not(#ttYear):not(#camSec input),#azBox select,#azBox input').forEach(el=>el.addEventListener('change',applyS));
+$$('#settings select:not(#pMonth):not(#cQ),#settings input:not([type=file]):not(#ttYear):not(#camSec input):not([data-wg]),#azBox select,#azBox input').forEach(el=>el.addEventListener('change',applyS));
 $('#sOp').addEventListener('input',e=>{S.tr=+e.target.value;$('#sOpV').textContent=S.tr+'%';applyGlass()});
 $('#pFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const m=+$('#pMonth').value;try{await iput('bg-'+m,f);S.bgm='photo';$('#sBg').value='photo';save();bgKey='';applyTheme();$('#pMsg').textContent=`Photo saved for ${m?MONTHS[m-1]:'every month'}.`}catch(err){$('#pMsg').textContent='This browser could not save the photo.'}e.target.value=''});
 $('#pDel').onclick=async()=>{const m=+$('#pMonth').value;await idel('bg-'+m);bgKey='';applyTheme();$('#pMsg').textContent=`Photo removed for ${m?MONTHS[m-1]:'every month'}.`};
 
+/* ---- widgets: layout, editor, text fitting ---- */
+const WG=['clock','weather','times','camera'],WG_NAME={clock:'Clock and date',weather:'Weather',times:'Prayer times',camera:'Live camera'};
+const LAY_DEF={land:{clock:{x:0,y:1,w:50,h:42,on:1},weather:{x:0,y:46,w:50,h:20,on:1},times:{x:55,y:1,w:45,h:54,on:1},camera:{x:55,y:59,w:45,h:40,on:1}},
+  port:{clock:{x:0,y:0,w:100,h:22,on:1},weather:{x:0,y:24,w:100,h:10,on:1},times:{x:0,y:36,w:100,h:32,on:1},camera:{x:0,y:70,w:100,h:29,on:1}}};
+const orient=()=>innerWidth>=innerHeight?'land':'port',clone=o=>JSON.parse(JSON.stringify(o));
+function lay(){S.lay=S.lay||{};const o=orient();if(!S.lay[o])S.lay[o]=clone(LAY_DEF[o]);for(const w of WG)if(!S.lay[o][w])S.lay[o][w]=clone(LAY_DEF[o][w]);return S.lay[o]}
+if(S.wx==='off'){S.wx='c';S.lay={land:clone(LAY_DEF.land),port:clone(LAY_DEF.port)};S.lay.land.weather.on=0;S.lay.port.weather.on=0;save()}
+const wEl=w=>$(`.wg[data-w="${w}"]`),avail=w=>w!=='camera'||!!(window.MihrabApp&&MihrabApp.camBox);
+let camReady=false,camSig='',fitT=0,zTop=1;
+function placeW(el,r){el.style.left=r.x+'%';el.style.top=r.y+'%';el.style.width=r.w+'%';el.style.height=r.h+'%'}
+function applyLayout(){const L=lay();for(const w of WG){const el=wEl(w);placeW(el,L[w]);el.classList.toggle('on',!!L[w].on&&avail(w))}
+  $('#wCam').hidden=!camReady;$('#camTxt').textContent=camReady?'Live camera':'Set up the camera in Settings → Camera';renderWgList();fitSoon();syncCam()}
+function fitW(el){const c=el.querySelector('.wc');if(!c||!c.clientWidth||el.dataset.w==='camera')return;let lo=.2,hi=5;
+  const ok=k=>{c.style.setProperty('--k',k);if(c.scrollHeight>c.clientHeight+1||c.scrollWidth>c.clientWidth+1)return false;const b=c.getBoundingClientRect(),cs=getComputedStyle(c),pl=parseFloat(cs.paddingLeft)*.6,pr=parseFloat(cs.paddingRight)*.6,pt=parseFloat(cs.paddingTop)*.5,pb=parseFloat(cs.paddingBottom)*.5;
+    for(const e of c.querySelectorAll('*')){const r=e.getBoundingClientRect();if(!r.width&&!r.height)continue;if(r.right>b.right-pr+1||r.bottom>b.bottom-pb+1||r.left<b.left+pl-1||r.top<b.top+pt-1)return false}return true};
+  for(let i=0;i<11;i++){const m=(lo+hi)/2;if(ok(m))lo=m;else hi=m}c.style.setProperty('--k',lo.toFixed(3))}
+function fitSoon(){cancelAnimationFrame(fitT);fitT=requestAnimationFrame(()=>$$('.wg.on').forEach(fitW))}
+new ResizeObserver(fitSoon).observe($('#stage'));try{document.fonts.ready.then(fitSoon);document.fonts.addEventListener('loadingdone',fitSoon)}catch(e){}
+let lastOr=orient();addEventListener('resize',()=>{if(orient()!==lastOr){lastOr=orient();applyLayout()}else{fitSoon();camSig='';syncCam()}});
+function renderWgList(){const L=lay();$('#wgList').innerHTML=WG.filter(avail).map(w=>`<label><input type="checkbox" data-wg="${w}"${L[w].on?' checked':''}> ${WG_NAME[w]}</label>`).join('')}
+$('#wgList').addEventListener('change',e=>{const w=e.target.dataset.wg;if(!w)return;lay()[w].on=e.target.checked?1:0;save();applyLayout()});
+$('#wgEdit').onclick=()=>startEdit();
+$('#wgReset').onclick=()=>{if(S.lay)delete S.lay[orient()];save();applyLayout()};
+function renderEdAdd(){const L=lay(),off=WG.filter(w=>avail(w)&&!L[w].on);$('#edAdd').innerHTML='<option value="">'+(off.length?'Add a widget…':'All widgets are shown')+'</option>'+off.map(w=>`<option value="${w}">${WG_NAME[w]}</option>`).join('');$('#edAdd').disabled=!off.length}
+function startEdit(){closeP();editing=true;wake();document.body.classList.add('editing');$('#edbar').hidden=false;
+  for(const el of $$('.wg'))if(!el.querySelector('.wgh'))el.insertAdjacentHTML('beforeend','<i class="wgh tl" data-c="tl"></i><i class="wgh tr" data-c="tr"></i><i class="wgh bl" data-c="bl"></i><i class="wgh br" data-c="br"></i><button class="wgx" aria-label="Remove this widget">'+ic('x')+'</button>');
+  renderEdAdd();fitSoon();syncCam()}
+function endEdit(){editing=false;document.body.classList.remove('editing');$('#edbar').hidden=true;$$('.wgh,.wgx').forEach(e=>e.remove());save();applyLayout();armSleep()}
+$('#edDone').onclick=endEdit;
+$('#edReset').onclick=()=>{if(S.lay)delete S.lay[orient()];applyLayout();renderEdAdd()};
+$('#edAdd').onchange=e=>{const w=e.target.value;if(!w)return;lay()[w].on=1;applyLayout();renderEdAdd()};
+$('#stage').addEventListener('pointerdown',e=>{if(!editing)return;const el=e.target.closest('.wg');if(!el)return;const w=el.dataset.w;
+  if(e.target.closest('.wgx')){lay()[w].on=0;applyLayout();renderEdAdd();return}
+  e.preventDefault();el.style.zIndex=++zTop;const st=$('#stage').getBoundingClientRect(),r0={...lay()[w]},hd=e.target.closest('.wgh'),c=hd?hd.dataset.c:'',x0=e.clientX,y0=e.clientY;
+  try{el.setPointerCapture(e.pointerId)}catch(_){}
+  const q=v=>Math.round(v*2)/2,mv=ev=>{const dx=(ev.clientX-x0)/st.width*100,dy=(ev.clientY-y0)/st.height*100;let x=r0.x,y=r0.y,ww=r0.w,hh=r0.h;
+    if(!c){x+=dx;y+=dy}else{if(c[1]==='l'){x+=dx;ww-=dx}if(c[1]==='r')ww+=dx;if(c[0]==='t'){y+=dy;hh-=dy}if(c[0]==='b')hh+=dy;
+      if(ww<12){if(c[1]==='l')x-=12-ww;ww=12}if(hh<8){if(c[0]==='t')y-=8-hh;hh=8}}
+    ww=Math.min(ww,100);hh=Math.min(hh,100);x=Math.max(0,Math.min(100-ww,x));y=Math.max(0,Math.min(100-hh,y));
+    const R=lay()[w];Object.assign(R,{x:q(x),y:q(y),w:q(ww),h:q(hh)});placeW(el,R);fitW(el)};
+  const up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up);save()};
+  el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)});
+/* tap the weather to open The Weather Network */
+$('#wx .wxIn').addEventListener('click',()=>{if(editing)return;const A=window.MihrabApp;
+  if(A&&A.openApp)A.openApp('com.pelmorex.WeatherEyeAndroid','https://www.theweathernetwork.com/');else window.open('https://www.theweathernetwork.com/','_blank','noopener')});
+/* live camera: the app draws the video over this widget's box */
+function syncCam(){const A=window.MihrabApp;if(!A||!A.camBox)return;const el=$('#wCam');
+  const vis=el.classList.contains('on')&&camReady&&!editing&&!document.body.classList.contains('adhan')&&!document.querySelector('.sheet.open')&&!sleepEl.classList.contains('on')&&!document.hidden&&!location.hash;
+  let r=[0,0,0,0];if(vis){const b=el.getBoundingClientRect(),d=devicePixelRatio||1;r=[b.left,b.top,b.width,b.height].map(v=>Math.round(v*d))}
+  const sig=vis+':'+r;if(sig===camSig)return;camSig=sig;try{A.camBox(r[0],r[1],r[2],r[3],Math.round(20*(devicePixelRatio||1)),vis)}catch(e){}}
+{const mo=new MutationObserver(()=>syncCam());mo.observe(document.body,{attributes:true,attributeFilter:['class']});$$('.sheet').forEach(x=>mo.observe(x,{attributes:true,attributeFilter:['class']}));mo.observe(sleepEl,{attributes:true,attributeFilter:['class']})}
+document.addEventListener('visibilitychange',()=>{camSig='';syncCam()});
 /* ---- adhān wake-up alarms (Android app) ---- */
 function pushAlarms(){
   const A=window.MihrabApp;if(!A||!A.setAlarms||!T||!TT)return;
@@ -724,7 +855,7 @@ function pushAlarms(){
     if(sc.days.includes(wday(now,L.tz)))add(schedAt(sc,T,y,m,d,L.tz),sc.name);
     if(sc.days.includes(wday(tom,L.tz)))add(schedAt(sc,TT,y2,m2,d2,L.tz),sc.name)}
   if(S.aon&&S.aon!=='none')for(const day of[T,TT]){const w=aonWindow(day);if(w)add(w[0],S.aon==='sun'?'Sunrise: screen on for the day':'Screen on')}
-  ev.sort((a,b)=>a.at-b.at);A.setAlarms(JSON.stringify(ev));
+  ev.sort((a,b)=>a.at-b.at);A.setAlarms(JSON.stringify(ev));pushMotion();
 }
 function renderAlarmStatus(){
   const A=window.MihrabApp;if(!A||!A.alarmStatus)return;let st={};try{st=JSON.parse(A.alarmStatus())}catch(e){}
@@ -735,8 +866,13 @@ function renderAlarmStatus(){
   if(st.notif===false)row('Notifications are off, so the screen can\'t turn on for the adhān.','Turn on','notif',1);
   if((S.scr||'off')==='off'&&st.timeout>30000)row(`The tablet's screen timeout is ${Math.round(st.timeout/1000)>=60?Math.round(st.timeout/60000)+' min':Math.round(st.timeout/1000)+' s'}, so the screen stays black that long before switching off. Set it to 15 seconds.`,'Open display settings','display',1);
   $('#alStat').innerHTML=rows.join('');
+  if(A.motionStatus){let ms={};try{ms=JSON.parse(A.motionStatus())}catch(e){}const mr=[];
+    if((S.mot||'off')!=='off'&&ms.perm===false)mr.push(`<div class="alrow warn"><span>The app needs camera access to notice movement.</span><button class="btn" data-fix="camperm">Allow</button></div>`);
+    else if((S.mot||'off')!=='off')mr.push(`<div class="alrow"><span>${ms.active?'Watching for movement now.':'Not watching right now (outside the set times).'}</span></div>`);
+    $('#motStat').innerHTML=mr.join('');$('#motSub').textContent=(S.mot||'off')==='off'?'Off':{all:'On all the time',night:'On from sunset to sunrise',custom:`On from ${S.motA} to ${S.motB}`}[S.mot]}
 }
 $('#alStat').addEventListener('click',e=>{const b=e.target.closest('[data-fix]');if(b&&window.MihrabApp)MihrabApp.openSetting(b.dataset.fix)});
+$('#motStat').addEventListener('click',e=>{const b=e.target.closest('[data-fix]');if(b&&window.MihrabApp)MihrabApp.openSetting(b.dataset.fix)});
 /* ---- inside the Android app ---- */
 const APP=window.MihrabApp||null;
 window.mihrabBack=()=>{if(document.querySelector('.sheet.open'))closeP()};
@@ -748,8 +884,9 @@ if(APP){
   window.mihrabWake=()=>{unlock();recompute(new Date());tick();wake()};
   $('#camBtn').onclick=()=>APP.openCamera();$('#cOpen').onclick=()=>APP.openCamera();$('#cReo').onclick=()=>APP.openReolink();
   const fillCam=()=>{let c={};try{c=JSON.parse(APP.getCamera())}catch(e){}$('#cIp').value=c.ip||'';$('#cUser').value=c.user||'admin';$('#cQ').value=c.quality||'sub';$('#cPass').value='';$('#cPass').placeholder=c.hasPass?'Saved (type to change)':'';$('#camSub').textContent=c.ip?'Camera at '+c.ip:'Not set up yet'};
-  fillCam();
-  $('#cSave').onclick=()=>{const ip=$('#cIp').value.trim();if(ip&&!/^[\w.-]+$/.test(ip)){$('#cMsg').textContent='Enter just the address, like 192.168.1.50.';return}
+  fillCam();camReady=!!$('#cIp').value;if(APP.setMotion){$('#motSec').hidden=false}
+  window.mihrabMotion=()=>{if(editing)return;if(sleepEl.classList.contains('on'))wake();else armSleep()};
+  $('#cSave').onclick=()=>{setTimeout(()=>{camReady=!!$('#cIp').value;applyLayout()},50);const ip=$('#cIp').value.trim();if(ip&&!/^[\w.-]+$/.test(ip)){$('#cMsg').textContent='Enter just the address, like 192.168.1.50.';return}
     APP.setCamera(JSON.stringify({ip,user:$('#cUser').value.trim()||'admin',pass:$('#cPass').value,quality:$('#cQ').value,port:554}));fillCam();$('#cMsg').textContent='Saved. Tap Open camera to check it.'};
   new MutationObserver(()=>{dropAwake();try{APP.dim(sleepEl.classList.contains('on'))}catch(e){}}).observe(sleepEl,{attributes:true,attributeFilter:['class']});
   dropAwake();
@@ -759,7 +896,7 @@ if(APP){
 $('#ver').textContent=`Mihrab Home Clock · version ${APP_VERSION} · updated ${APP_UPDATED}`;
 recompute(new Date());fillS();renderSched();fillS();tick();
 addEventListener('hashchange',()=>{recompute(new Date());tick()});
-applyGlass();setInterval(tick,1000);armSleep();loadData();
+applyGlass();applyLayout();setInterval(tick,1000);armSleep();loadData();
 try{if(window.MihrabApp&&MihrabApp.ready)MihrabApp.ready()}catch(e){}
 }
 </script>

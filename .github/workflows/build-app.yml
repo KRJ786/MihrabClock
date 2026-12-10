@@ -109,8 +109,14 @@ jobs:
               <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
               <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
               <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+              <uses-feature android:name="android.hardware.camera.front" android:required="false" />
+              <uses-feature android:name="android.hardware.camera" android:required="false" />
               <queries>
                   <package android:name="com.mcu.reolink" />
+                  <package android:name="com.pelmorex.WeatherEyeAndroid" />
               </queries>
               <application
                   android:label="@string/app_name"
@@ -134,6 +140,7 @@ jobs:
                       android:exported="false"
                       android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density" />
                   <receiver android:name=".AlarmReceiver" android:exported="false" />
+                  <service android:name=".MotionService" android:exported="false" android:foregroundServiceType="camera" />
                   <receiver android:name=".BootReceiver" android:exported="true">
                       <intent-filter>
                           <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -523,13 +530,18 @@ jobs:
               }
 
               private String url() {
-                  SharedPreferences p = MainActivity.prefs(this);
+                  return rtspUrl(this, false);
+              }
+
+              /** rtsp://user:pass@ip:554/h264Preview_01_main|sub, or null if no camera is set up */
+              static String rtspUrl(android.content.Context c, boolean forceSub) {
+                  SharedPreferences p = MainActivity.prefs(c);
                   String ip = p.getString("ip", "").trim();
                   if (ip.isEmpty()) return null;
                   String user = p.getString("user", "admin");
                   String pass = p.getString("pass", "");
                   int port = p.getInt("port", 554);
-                  String stream = "main".equals(p.getString("quality", "sub")) ? "main" : "sub";
+                  String stream = !forceSub && "main".equals(p.getString("quality", "sub")) ? "main" : "sub";
                   String auth = Uri.encode(user) + (pass.isEmpty() ? "" : ":" + Uri.encode(pass)) + "@";
                   return "rtsp://" + auth + ip + ":" + port + "/h264Preview_01_" + stream;
               }
@@ -661,8 +673,23 @@ jobs:
 
           import org.json.JSONObject;
 
+          import android.Manifest;
+          import android.content.pm.PackageManager;
+          import android.graphics.Outline;
+          import android.view.ViewOutlineProvider;
+
+          import androidx.annotation.OptIn;
+          import androidx.media3.common.MediaItem;
+          import androidx.media3.common.PlaybackException;
+          import androidx.media3.common.Player;
+          import androidx.media3.common.util.UnstableApi;
+          import androidx.media3.exoplayer.ExoPlayer;
+          import androidx.media3.exoplayer.rtsp.RtspMediaSource;
+          import androidx.media3.ui.PlayerView;
+
           /** The clock itself is the web app on GitHub Pages; this activity shows it full screen
            *  and gives it a few things a browser can't do (camera, Reolink shortcut, dimming). */
+          @OptIn(markerClass = UnstableApi.class)
           public class MainActivity extends Activity {
               static final String HOME = "https://krj786.github.io/MihrabClock/";
               static final String HOST = "krj786.github.io";
@@ -675,6 +702,14 @@ jobs:
               private final Handler handler = new Handler(Looper.getMainLooper());
               private boolean ready = false;
               private boolean pendingWake = false;
+
+              /* live camera widget: a video view laid over the clock page where its camera box is */
+              private FrameLayout camBox;
+              private PlayerView camView;
+              private TextView camNote;
+              private ExoPlayer camPlayer;
+              private boolean camVis = false, resumed = false;
+              private final Runnable camRetry = this::startCam;
               private final StringBuilder problems = new StringBuilder();
               /** If the clock hasn't reported in after 20 s, show what went wrong instead of a black screen. */
               private final Runnable checkReady = () -> {
@@ -726,6 +761,21 @@ jobs:
                   note.setBackgroundColor(0xFF0B2A33);
                   note.setOnClickListener(v -> load());
                   root.addView(note, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                  camBox = new FrameLayout(this);
+                  camBox.setBackgroundColor(Color.BLACK);
+                  camBox.setVisibility(View.GONE);
+                  camBox.setClipToOutline(true);
+                  camView = (PlayerView) getLayoutInflater().inflate(R.layout.camera_player, camBox, false);
+                  camBox.addView(camView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                  camNote = new TextView(this);
+                  camNote.setTextColor(0xFFDDDDDD);
+                  camNote.setTextSize(15);
+                  camNote.setGravity(Gravity.CENTER);
+                  camBox.addView(camNote, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                  View tap = new View(this);
+                  tap.setOnClickListener(v -> startActivity(new Intent(this, CameraActivity.class)));
+                  camBox.addView(tap, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                  root.addView(camBox, new FrameLayout.LayoutParams(1, 1));
                   setContentView(root);
                   WebView.setWebContentsDebuggingEnabled(true);
 
@@ -799,12 +849,97 @@ jobs:
                   if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 3);
                   Alarms.ensureChannel(this);
                   Alarms.scheduleNext(this);
+                  MotionService.listener = () -> runOnUiThread(() -> {
+                      if (ready) web.evaluateJavascript("window.mihrabMotion&&mihrabMotion()", null);
+                  });
+                  MotionService.configure(this, MotionService.prefs(this).getString("cfg", "{}"));
+              }
+
+              @Override
+              protected void onDestroy() {
+                  MotionService.listener = null;
+                  releaseCam();
+                  super.onDestroy();
+              }
+
+              @Override
+              protected void onPause() {
+                  super.onPause();
+                  resumed = false;
+                  releaseCam();
+              }
+
+              @Override
+              public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+                  super.onRequestPermissionsResult(code, perms, results);
+                  if (code == 5) MotionService.configure(this, MotionService.prefs(this).getString("cfg", "{}"));
+              }
+
+              private void layoutCam(int x, int y, int w, int h, int r, boolean vis) {
+                  camVis = vis && w > 0 && h > 0;
+                  if (!camVis) {
+                      camBox.setVisibility(View.GONE);
+                      releaseCam();
+                      return;
+                  }
+                  FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) camBox.getLayoutParams();
+                  lp.leftMargin = x;
+                  lp.topMargin = y;
+                  lp.width = w;
+                  lp.height = h;
+                  camBox.setLayoutParams(lp);
+                  camBox.setOutlineProvider(new ViewOutlineProvider() {
+                      @Override
+                      public void getOutline(View v, Outline o) {
+                          o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), r);
+                      }
+                  });
+                  camBox.setVisibility(View.VISIBLE);
+                  if (resumed) startCam();
+              }
+
+              private void startCam() {
+                  handler.removeCallbacks(camRetry);
+                  if (!camVis || camPlayer != null) return;
+                  String u = CameraActivity.rtspUrl(this, true);
+                  if (u == null) { camNote.setText("No camera set up"); return; }
+                  camNote.setText("Connecting…");
+                  camPlayer = new ExoPlayer.Builder(this).build();
+                  camPlayer.setVolume(0f);
+                  camPlayer.addListener(new Player.Listener() {
+                      @Override
+                      public void onPlaybackStateChanged(int state) {
+                          if (state == Player.STATE_READY) camNote.setText("");
+                      }
+
+                      @Override
+                      public void onPlayerError(PlaybackException error) {
+                          camNote.setText("Camera not reachable");
+                          releaseCam();
+                          handler.postDelayed(camRetry, 15000);
+                      }
+                  });
+                  camPlayer.setMediaSource(new RtspMediaSource.Factory().setForceUseRtpTcp(true).setTimeoutMs(8000).createMediaSource(MediaItem.fromUri(u)));
+                  camPlayer.prepare();
+                  camPlayer.setPlayWhenReady(true);
+                  camView.setPlayer(camPlayer);
+              }
+
+              private void releaseCam() {
+                  handler.removeCallbacks(camRetry);
+                  if (camPlayer != null) {
+                      camView.setPlayer(null);
+                      camPlayer.release();
+                      camPlayer = null;
+                  }
               }
 
               /** Screen turned back on (power button) or returning from the camera: wake the clock. */
               @Override
               protected void onResume() {
                   super.onResume();
+                  resumed = true;
+                  if (camVis) startCam();
                   if (ready) web.evaluateJavascript("window.mihrabWake&&mihrabWake()", null);
               }
 
@@ -964,6 +1099,15 @@ jobs:
                       runOnUiThread(() -> {
                           Uri pkg = Uri.parse("package:" + getPackageName());
                           Intent i;
+                          if ("camperm".equals(which)) {
+                              if (shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) || !MotionService.prefs(MainActivity.this).getBoolean("asked", false)) {
+                                  MotionService.prefs(MainActivity.this).edit().putBoolean("asked", true).apply();
+                                  requestPermissions(new String[]{Manifest.permission.CAMERA}, 5);
+                              } else {
+                                  startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg));
+                              }
+                              return;
+                          }
                           if ("exact".equals(which) && Build.VERSION.SDK_INT >= 31)
                               i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg);
                           else if ("battery".equals(which))
@@ -980,6 +1124,50 @@ jobs:
                               startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg));
                           }
                       });
+                  }
+
+                  /** Where the clock page's camera widget is, in screen pixels; vis=false hides the video. */
+                  @JavascriptInterface
+                  public void camBox(int x, int y, int w, int h, int r, boolean vis) {
+                      runOnUiThread(() -> layoutCam(x, y, w, h, r, vis));
+                  }
+
+                  /** Open another app (e.g. The Weather Network), or its web page / store listing. */
+                  @JavascriptInterface
+                  public void openApp(String pkg, String url) {
+                      runOnUiThread(() -> {
+                          Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
+                          try {
+                              if (i != null) startActivity(i);
+                              else startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + pkg)));
+                          } catch (Exception e) {
+                              try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) { }
+                          }
+                      });
+                  }
+
+                  /** Motion sensing settings from the clock: {"on":…,"sens":…,"win":[[start,end],…]} */
+                  @JavascriptInterface
+                  public void setMotion(String json) {
+                      runOnUiThread(() -> {
+                          MotionService.configure(MainActivity.this, json);
+                          boolean on = false;
+                          try { on = new JSONObject(json).optBoolean("on", false); } catch (Exception ignored) { }
+                          if (on && !MotionService.permitted(MainActivity.this))
+                              requestPermissions(new String[]{Manifest.permission.CAMERA}, 5);
+                      });
+                  }
+
+                  @JavascriptInterface
+                  public String motionStatus() {
+                      try {
+                          JSONObject o = new JSONObject();
+                          o.put("perm", MotionService.permitted(MainActivity.this));
+                          o.put("active", MotionService.active);
+                          return o.toString();
+                      } catch (Exception e) {
+                          return "{}";
+                      }
                   }
 
                   /** The clock calls this once it has started properly. */
@@ -1044,6 +1232,330 @@ jobs:
                   public void dim(boolean on) {
                       runOnUiThread(() -> setAsleep(on));
                   }
+              }
+          }
+          MIHRAB_EOF
+          mkdir -p "$(dirname 'app/src/main/java/com/krj786/mihrabclock/MotionService.java')"
+          cat > 'app/src/main/java/com/krj786/mihrabclock/MotionService.java' <<'MIHRAB_EOF'
+          package com.krj786.mihrabclock;
+
+          import android.Manifest;
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.app.Service;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.IntentFilter;
+          import android.content.SharedPreferences;
+          import android.content.pm.PackageManager;
+          import android.content.pm.ServiceInfo;
+          import android.graphics.ImageFormat;
+          import android.hardware.camera2.CameraAccessException;
+          import android.hardware.camera2.CameraCaptureSession;
+          import android.hardware.camera2.CameraCharacteristics;
+          import android.hardware.camera2.CameraDevice;
+          import android.hardware.camera2.CameraManager;
+          import android.hardware.camera2.CaptureRequest;
+          import android.media.Image;
+          import android.media.ImageReader;
+          import android.os.Build;
+          import android.os.Handler;
+          import android.os.HandlerThread;
+          import android.os.IBinder;
+          import android.os.Looper;
+          import android.os.PowerManager;
+          import android.util.Range;
+
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
+          import java.nio.ByteBuffer;
+          import java.util.Collections;
+
+          /** Experimental: watches the front camera for movement and wakes the clock.
+           *  Only tiny 32×24 brightness grids are compared, in memory; nothing is saved or sent. */
+          public class MotionService extends Service {
+              interface Listener { void onMotion(); }
+
+              static volatile Listener listener;
+              static volatile boolean active = false;
+
+              private static final int NOTE_ID = 2;
+              private static final String CHANNEL = "motion";
+              private static final int GW = 32, GH = 24;
+
+              private HandlerThread thread;
+              private Handler bg;
+              private final Handler main = new Handler(Looper.getMainLooper());
+              private CameraDevice cam;
+              private CameraCaptureSession session;
+              private ImageReader reader;
+              private float[] prev;
+              private long lastFrame = 0, quietUntil = 0;
+              private int hits = 0;
+              private boolean opening = false;
+
+              static SharedPreferences prefs(Context c) {
+                  return c.getSharedPreferences("motion", Context.MODE_PRIVATE);
+              }
+
+              static boolean permitted(Context c) {
+                  return c.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+              }
+
+              /** Called with the clock's settings: {"on":true,"sens":"med","win":[[start,end],…]} */
+              static void configure(Context c, String json) {
+                  boolean on = false;
+                  try { on = new JSONObject(json).optBoolean("on", false); } catch (Exception ignored) { }
+                  prefs(c).edit().putString("cfg", json).apply();
+                  Intent i = new Intent(c, MotionService.class);
+                  if (on && permitted(c)) {
+                      try { c.startForegroundService(i); } catch (Exception ignored) { }
+                  } else {
+                      c.stopService(i);
+                  }
+              }
+
+              static boolean wanted(Context c) {
+                  try {
+                      JSONObject o = new JSONObject(prefs(c).getString("cfg", "{}"));
+                      if (!o.optBoolean("on", false)) return false;
+                      long now = System.currentTimeMillis();
+                      JSONArray w = o.optJSONArray("win");
+                      if (w == null) return false;
+                      for (int i = 0; i < w.length(); i++) {
+                          JSONArray p = w.getJSONArray(i);
+                          if (now >= p.getLong(0) && now < p.getLong(1)) return true;
+                      }
+                  } catch (Exception ignored) { }
+                  return false;
+              }
+
+              private String sens() {
+                  try { return new JSONObject(prefs(this).getString("cfg", "{}")).optString("sens", "med"); } catch (Exception e) { return "med"; }
+              }
+
+              private final BroadcastReceiver screen = new BroadcastReceiver() {
+                  @Override
+                  public void onReceive(Context c, Intent i) {
+                      // the screen's own light changes the picture: ignore a few seconds and start afresh
+                      quietUntil = System.currentTimeMillis() + 6000;
+                      prev = null;
+                  }
+              };
+
+              private final Runnable check = new Runnable() {
+                  @Override
+                  public void run() {
+                      boolean want = wanted(MotionService.this) && permitted(MotionService.this);
+                      if (want && cam == null && !opening) open();
+                      else if (!want && cam != null) close();
+                      bg.postDelayed(this, 30 * 1000);
+                  }
+              };
+
+              @Override
+              public void onCreate() {
+                  super.onCreate();
+                  thread = new HandlerThread("motion");
+                  thread.start();
+                  bg = new Handler(thread.getLooper());
+                  IntentFilter f = new IntentFilter();
+                  f.addAction(Intent.ACTION_SCREEN_ON);
+                  f.addAction(Intent.ACTION_SCREEN_OFF);
+                  registerReceiver(screen, f);
+              }
+
+              @Override
+              public int onStartCommand(Intent intent, int flags, int startId) {
+                  NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                  if (nm.getNotificationChannel(CHANNEL) == null) {
+                      NotificationChannel ch = new NotificationChannel(CHANNEL, "Motion sensing", NotificationManager.IMPORTANCE_MIN);
+                      ch.setDescription("Shown while the clock watches for movement");
+                      ch.setShowBadge(false);
+                      nm.createNotificationChannel(ch);
+                  }
+                  PendingIntent open = PendingIntent.getActivity(this, 3, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+                  Notification n = new Notification.Builder(this, CHANNEL)
+                          .setSmallIcon(R.drawable.ic_stat)
+                          .setContentTitle("Motion sensing is on")
+                          .setContentText("The clock wakes when it notices movement")
+                          .setContentIntent(open)
+                          .setOngoing(true)
+                          .build();
+                  try {
+                      if (Build.VERSION.SDK_INT >= 30) startForeground(NOTE_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
+                      else startForeground(NOTE_ID, n);
+                  } catch (Exception e) {
+                      stopSelf();
+                      return START_NOT_STICKY;
+                  }
+                  bg.removeCallbacks(check);
+                  bg.post(check);
+                  return START_STICKY;
+              }
+
+              private void open() {
+                  CameraManager cm = (CameraManager) getSystemService(Context.CAMERA_SERVICE);
+                  try {
+                      String id = null;
+                      for (String c : cm.getCameraIdList()) {
+                          Integer facing = cm.getCameraCharacteristics(c).get(CameraCharacteristics.LENS_FACING);
+                          if (facing != null && facing == CameraCharacteristics.LENS_FACING_FRONT) { id = c; break; }
+                          if (id == null) id = c;
+                      }
+                      if (id == null) return;
+                      Range<Integer> fps = null;
+                      Range<Integer>[] ranges = cm.getCameraCharacteristics(id).get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
+                      if (ranges != null) for (Range<Integer> r : ranges) if (fps == null || r.getUpper() < fps.getUpper()) fps = r;
+                      final Range<Integer> fpsRange = fps;
+                      reader = ImageReader.newInstance(320, 240, ImageFormat.YUV_420_888, 2);
+                      reader.setOnImageAvailableListener(this::onFrame, bg);
+                      opening = true;
+                      cm.openCamera(id, new CameraDevice.StateCallback() {
+                          @Override
+                          public void onOpened(CameraDevice d) {
+                              opening = false;
+                              cam = d;
+                              try {
+                                  d.createCaptureSession(Collections.singletonList(reader.getSurface()), new CameraCaptureSession.StateCallback() {
+                                      @Override
+                                      public void onConfigured(CameraCaptureSession s) {
+                                          session = s;
+                                          try {
+                                              CaptureRequest.Builder b = d.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
+                                              b.addTarget(reader.getSurface());
+                                              if (fpsRange != null) b.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fpsRange);
+                                              s.setRepeatingRequest(b.build(), null, bg);
+                                              active = true;
+                                              prev = null;
+                                              quietUntil = System.currentTimeMillis() + 3000;
+                                          } catch (Exception e) {
+                                              close();
+                                          }
+                                      }
+
+                                      @Override
+                                      public void onConfigureFailed(CameraCaptureSession s) {
+                                          close();
+                                      }
+                                  }, bg);
+                              } catch (CameraAccessException e) {
+                                  close();
+                              }
+                          }
+
+                          @Override
+                          public void onDisconnected(CameraDevice d) {
+                              opening = false;
+                              d.close();
+                              cam = null;
+                              active = false;
+                          }
+
+                          @Override
+                          public void onError(CameraDevice d, int error) {
+                              opening = false;
+                              d.close();
+                              cam = null;
+                              active = false;
+                          }
+                      }, bg);
+                  } catch (SecurityException | CameraAccessException e) {
+                      opening = false;
+                      close();
+                  }
+              }
+
+              private void close() {
+                  active = false;
+                  try { if (session != null) session.close(); } catch (Exception ignored) { }
+                  try { if (cam != null) cam.close(); } catch (Exception ignored) { }
+                  try { if (reader != null) reader.close(); } catch (Exception ignored) { }
+                  session = null;
+                  cam = null;
+                  reader = null;
+                  prev = null;
+              }
+
+              private void onFrame(ImageReader r) {
+                  Image img = null;
+                  try {
+                      img = r.acquireLatestImage();
+                      if (img == null) return;
+                      long now = System.currentTimeMillis();
+                      if (now - lastFrame < 350) return;
+                      lastFrame = now;
+                      Image.Plane y = img.getPlanes()[0];
+                      ByteBuffer buf = y.getBuffer();
+                      int rs = y.getRowStride(), ps = y.getPixelStride(), w = img.getWidth(), h = img.getHeight();
+                      float[] cur = new float[GW * GH];
+                      int cw = w / GW, chh = h / GH;
+                      float mean = 0;
+                      for (int gy = 0; gy < GH; gy++) {
+                          for (int gx = 0; gx < GW; gx++) {
+                              int sum = 0, n = 0;
+                              for (int yy = gy * chh; yy < (gy + 1) * chh; yy += 2) {
+                                  for (int xx = gx * cw; xx < (gx + 1) * cw; xx += 2) {
+                                      sum += buf.get(yy * rs + xx * ps) & 0xFF;
+                                      n++;
+                                  }
+                              }
+                              float v = n == 0 ? 0 : (float) sum / n;
+                              cur[gy * GW + gx] = v;
+                              mean += v;
+                          }
+                      }
+                      mean /= cur.length;
+                      float[] p = prev;
+                      prev = cur;
+                      if (p == null || now < quietUntil) { hits = 0; return; }
+                      float pm = 0;
+                      for (float v : p) pm += v;
+                      pm /= p.length;
+                      float shift = mean - pm;   // ignore the whole picture getting lighter or darker
+                      String s = sens();
+                      float thr = "low".equals(s) ? 28 : "high".equals(s) ? 14 : 20;
+                      float need = "low".equals(s) ? 0.06f : "high".equals(s) ? 0.015f : 0.03f;
+                      int needHits = "high".equals(s) ? 1 : 2;
+                      int changed = 0;
+                      for (int i = 0; i < cur.length; i++) if (Math.abs(cur[i] - p[i] - shift) > thr) changed++;
+                      if ((float) changed / cur.length > need) hits++;
+                      else hits = 0;
+                      if (hits >= needHits) {
+                          hits = 0;
+                          quietUntil = now + 8000;
+                          main.post(this::moved);
+                      }
+                  } catch (Exception ignored) {
+                  } finally {
+                      if (img != null) img.close();
+                  }
+              }
+
+              private void moved() {
+                  PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                  if (pm != null && !pm.isInteractive()) Alarms.wake(this, "");
+                  Listener l = listener;
+                  if (l != null) l.onMotion();
+              }
+
+              @Override
+              public void onDestroy() {
+                  bg.removeCallbacks(check);
+                  bg.post(this::close);
+                  try { unregisterReceiver(screen); } catch (Exception ignored) { }
+                  thread.quitSafely();
+                  active = false;
+                  super.onDestroy();
+              }
+
+              @Override
+              public IBinder onBind(Intent intent) {
+                  return null;
               }
           }
           MIHRAB_EOF

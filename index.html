@@ -396,7 +396,7 @@ body.adhan .bg::after{opacity:.35}
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
-const APP_VERSION='1.21',APP_UPDATED='12 December 2026';
+const APP_VERSION='1.22',APP_UPDATED='12 December 2026';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const I={schedule:'M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5M16 2v4M8 2v4M3 10h5M17.5 17.5 16 16.3V14M22 16a6 6 0 1 1-12 0 6 6 0 0 1 12 0z',moon:'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9zM19 2v4M21 4h-4',sliders:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',move:'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3',eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',camera:'M16 10l5.2-3.5a.5.5 0 0 1 .8.4v10.2a.5.5 0 0 1-.8.4L16 14M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z',expand:'M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3',bell:'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',clock:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',music:'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',palette:'M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.5 3.3A1.7 1.7 0 0 1 12 22zM7.5 10.5h.01M12 7.5h.01M16.5 10.5h.01',pin:'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',table:'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18',monitor:'M2 3h20v14H2zM8 21h8M12 17v4',image:'M3 3h18v18H3zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21',play:'M7 4l13 8-13 8z',stop:'M6 6h12v12H6z',trash:'M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2',plus:'M12 5v14M5 12h14',check:'M20 6 9 17l-5-5',chev:'M6 9l6 6 6-6',rewind:'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',pause:'M6 4h4v16H6zM14 4h4v16h-4z',x:'M18 6 6 18M6 6l12 12'};
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
@@ -432,6 +432,8 @@ const PHOTO_PAL=[[["#1e0e0d #2f1614 #f3eded #c7b4b2 #df6867 #e0b285 #572c29 #401
 const photoURL=m=>'bg/month-'+String(m).padStart(2,'0')+'.jpg';
 const photoList=m=>[photoURL(m),...[2,3,4,5].map(n=>'bg/bg-'+String(m).padStart(2,'0')+'-'+n+'.jpg')];
 const FALLBK="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('/bg/','/')}";
+/* small copies for the gallery; if one is missing, use the full photo */
+const thumbURL=u=>u.replace('bg/','bg/thumbs/'),THUMBFB="if(!this.dataset.t){this.dataset.t=1;this.src=this.src.replace('/bg/thumbs/','/bg/')}else if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('/bg/','/')}";
 function rotIdx(){const r=+S.rot||0;if(!r)return 0;if(r>=1440){const d=new Date(),o=d.getTimezoneOffset()*6e4;return Math.floor((d.getTime()-o)/864e5)%5}return Math.floor(Date.now()/(r*6e4))%5}
 function applyGlass(){document.documentElement.style.setProperty('--ga',(100-(S.tr==null?45:S.tr))+'%')}
 function showPhoto(bg,url,pos){
@@ -840,7 +842,7 @@ $('#ttYears').addEventListener('click',e=>{const y=((e.target.closest('button')|
 const SCN={karbala:'Shrines of Karbalāʾ',madinah:'Green dome of Madīnah',mashhad:'Golden dome of Mashhad',kaabah:'The Kaʿbah in Ḥajj season',lanterns:'Lanterns and crescent',skyline:'Domes and minarets'};
 async function renderGal(){
   const dk=isDark(),cur=+((/^#month-(\d+)$/.exec(location.hash)||[])[1]||S._m);
-  $('#gal').innerHTML=MONTHS.map((n,i)=>{const[th,sc]=MONTHLY[i],t=S.theme==='month'?th:S.theme,pal=(THEMES[t]||THEMES.tile)[dk?'dark':'light'];const ph=S.bgm==='cal'||S.bgm==='photo';return`<button data-gm="${i+1}" class="${i+1===cur?'cur':''}"><span class="th" id="gth${i+1}">${ph?`<img alt="" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('/bg/','/')}" src="${photoURL(i+1)}" style="object-position:${PHOTOS[i][1]}">`:scene(sc,pal,dk,'g'+(i+1))}</span><span class="cap"><b>${n}</b><span id="gcap${i+1}">${ph?PHOTOS[i][0]:SCN[sc]} · ${THEMES[t].name}</span></span>${S.bgm==='cal'?`<span class="strip">${photoList(i+1).map(u=>`<img alt="" loading="lazy" onerror="${FALLBK}" src="${u}">`).join('')}</span>`:''}</button>`}).join('');
+  $('#gal').innerHTML=MONTHS.map((n,i)=>{const[th,sc]=MONTHLY[i],t=S.theme==='month'?th:S.theme,pal=(THEMES[t]||THEMES.tile)[dk?'dark':'light'];const ph=S.bgm==='cal'||S.bgm==='photo';return`<button data-gm="${i+1}" class="${i+1===cur?'cur':''}"><span class="th" id="gth${i+1}">${ph?`<img alt="" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('/bg/','/')}" src="${photoURL(i+1)}" style="object-position:${PHOTOS[i][1]}">`:scene(sc,pal,dk,'g'+(i+1))}</span><span class="cap"><b>${n}</b><span id="gcap${i+1}">${ph?PHOTOS[i][0]:SCN[sc]} · ${THEMES[t].name}</span></span>${S.bgm==='cal'?`<span class="strip">${photoList(i+1).map(u=>`<img alt="" onerror="${THUMBFB}" src="${thumbURL(u)}">`).join('')}</span>`:''}</button>`}).join('');
   if(S.bgm==='photo')for(let m=1;m<=12;m++){const b=await iget('bg-'+m);if(b){$('#gth'+m).innerHTML=`<img alt="" src="${URL.createObjectURL(b)}">`;$('#gcap'+m).textContent='Your photo'}}
 }
 document.querySelector('[data-open="gallery"]').addEventListener('click',renderGal);

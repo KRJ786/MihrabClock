@@ -156,8 +156,16 @@ html{transition:--bg 2.4s ease,--panel 2.4s ease,--ink 2.4s ease,--mute 2.4s eas
 .nav button{min-height:48px;padding:0 22px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) min(100%,calc(var(--ga,55%) + 10%)),transparent);backdrop-filter:blur(8px);font-size:16px;font-weight:500}
 .nav button:hover{border-color:var(--tile)}
 .nav .pri{background:var(--tile);color:var(--panel);border-color:var(--tile)}
+/* bottom buttons tucked away until the bottom of the screen is tapped */
+body.navh .app{padding-bottom:clamp(14px,2vw,28px)}
+body.navh .nav{position:fixed;left:0;right:0;bottom:0;z-index:9;transform:translateY(115%);opacity:0;transition:transform .3s ease,opacity .3s ease;pointer-events:none}
+body.navh.navon .nav{transform:none;opacity:1;pointer-events:auto}
+body.editing .nav{display:none}
+.navZone{position:fixed;left:0;right:0;bottom:0;height:max(90px,12vh);z-index:8;display:none}
+body.navh:not(.navon):not(.editing) .navZone{display:block}
 </style>
-  <nav class="nav">
+  <div class="navZone" id="navZone" aria-hidden="true"></div>
+  <nav class="nav" id="nav">
     <button data-open="schedule"><i data-i="schedule"></i>Schedule</button>
     <button data-open="occasions"><i data-i="moon"></i>Occasions</button>
     <button id="camBtn" hidden><i data-i="camera"></i>Camera</button>
@@ -202,7 +210,11 @@ a{color:var(--tile)}
 .days button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:none;font-size:14px}
 .days button[aria-pressed=true]{background:var(--tile);color:var(--panel);border-color:var(--tile)}
 .rec{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
-.rec span{flex:1;overflow-wrap:anywhere}
+.rec span{flex:1;overflow-wrap:anywhere}.rec small{display:block;color:var(--mute);font-size:13px}
+.linkRow{display:flex;gap:8px}.linkRow input{flex:1;min-width:0}
+.vol{display:flex;align-items:center;gap:10px;font-size:15px}.vol input[type=range]{flex:1;accent-color:var(--tile)}.vol output{min-width:3.2em;text-align:end;font-variant-numeric:tabular-nums}
+.azr{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px 12px;padding:8px 0;border-bottom:1px solid var(--line)}.azr .vol{grid-column:1/-1}
+#ytBox{position:fixed;left:0;bottom:0;width:320px;height:180px;opacity:.01;pointer-events:none;z-index:-1;overflow:hidden}
 .sw{display:flex;align-items:center;gap:8px;font-size:15px;white-space:nowrap}
 .sw input{width:22px;height:22px;accent-color:var(--tile)}
 </style>
@@ -221,6 +233,10 @@ a{color:var(--tile)}
   <fieldset class="sx"><details class="dd"><summary><span class="ddh"><i data-i="music"></i><span>My recordings</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted" id="recSub">Your adhān and duʿā audio files</span></summary>
     <p class="muted" style="margin:0 0 6px">MP3 or WAV files. They stay on this device and can be used for the adhān or any schedule.</p>
     <input type="file" id="recUp" accept="audio/*" multiple aria-label="Add recordings">
+    <label class="f" for="recLink" style="margin-top:12px">Or add from Google Drive or YouTube</label>
+    <div class="linkRow"><input type="url" id="recLink" placeholder="Paste a Google Drive or YouTube link" autocomplete="off"><button class="btn pri" id="recLinkAdd"><i data-i="plus"></i>Add</button></div>
+    <p class="muted" style="margin:6px 0 0">Google Drive: share the file as "Anyone with the link" first. It is downloaded and kept on this device. YouTube: the video's sound plays straight from YouTube, so it needs the internet, and an advert may play first.</p>
+    <div class="msg" id="recMsg"></div>
     <div id="recList"></div>
   </details></fieldset>
 </div></div>
@@ -314,6 +330,13 @@ a{color:var(--tile)}
     </div>
     <div class="btns"><button class="btn pri" id="cSave"><i data-i="check"></i>Save camera</button><button class="btn" id="cOpen"><i data-i="camera"></i>Open camera</button><button class="btn" id="cReo">Open Reolink app</button></div>
     <div class="msg" id="cMsg"></div>
+    <label class="f" style="margin-top:14px">When someone comes to the camera</label>
+    <p class="muted" style="margin:0 0 8px">The clock turns on and shows the camera full screen, then goes back to the clock once nobody has been seen for a while. Tap the picture to keep it open. This uses the camera's own detection, so in the Reolink app also turn on HTTP or HTTPS for the camera (same page as RTSP). Person detection needs a Reolink camera with smart detection; other cameras use motion.</p>
+    <div class="g2">
+      <div><label class="f" for="cW">Show the camera full screen</label><select id="cW"><option value="off">Off</option><option value="person">When it sees a person</option><option value="motion">When it sees any movement</option></select></div>
+      <div><label class="f" for="cH">Go back to the clock</label><select id="cH"><option value="10">10 seconds after they leave</option><option value="20">20 seconds after they leave</option><option value="30">30 seconds after they leave</option><option value="60">1 minute after they leave</option></select></div>
+    </div>
+    <div id="cWStat"></div>
   </details></fieldset>
   <fieldset class="sx" id="motSec" hidden><details class="dd"><summary><span class="ddh"><i data-i="eye"></i><span>Motion sensing (experimental)</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted" id="motSub">Wake the screen when someone walks by</span></summary>
     <p class="muted">Uses the tablet's front camera to notice movement and turn the screen on. Nothing is recorded or sent anywhere; the app only compares tiny low-detail frames on the tablet. It works best with some light in the room.</p>
@@ -332,6 +355,7 @@ a{color:var(--tile)}
       <div><label class="f" for="sAon">Keep the screen on</label><select id="sAon"><option value="none">Only when in use</option><option value="sun">From sunrise to sunset</option><option value="custom">Between set times</option></select></div>
       <div id="aonT" hidden style="grid-column:1/-1"><div class="g2"><div><label class="f" for="sAonA">From</label><input type="time" id="sAonA"></div><div><label class="f" for="sAonB">Until</label><input type="time" id="sAonB"></div></div></div>
       <div id="slpBox" hidden><label class="f" for="sOff">When the clock sleeps</label><select id="sOff"><option value="off">Turn the screen off</option><option value="dim">Keep it on, dimmed</option></select></div>
+      <div><label class="f" for="sNav">Buttons at the bottom</label><select id="sNav"><option value="1">Hidden until I tap the bottom</option><option value="0">Always show</option></select></div>
       <div><label class="f" for="sWx">Weather units</label><select id="sWx"><option value="c">°C</option><option value="f">°F</option></select></div>
       <div><label class="f" for="sWxv">Weather shows</label><select id="sWxv"><option value="now">Current conditions only</option><option value="hours">Current and the next 4 hours</option><option value="days">Current and the next 4 days</option><option value="both">Current, next hours and next days</option></select></div>
       <div><label class="f" for="sAdj">Hijrī date adjustment (only when Jaffari dates are unavailable)</label><select id="sAdj"><option value="-2">−2 days</option><option value="-1">−1 day</option><option value="0">None</option><option value="1">+1 day</option><option value="2">+2 days</option></select></div>
@@ -365,13 +389,14 @@ body.adhan .bg::after{opacity:.35}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--panel);padding:12px 18px;border-radius:12px;font-size:15px;max-width:min(92vw,520px);display:none}
 </style>
 <div class="play" id="play" role="alertdialog" aria-labelledby="plT"><div class="pop"><div class="ar" id="plA"></div><h2 id="plT"></h2><button id="plStop"><i data-i="stop"></i>Stop</button></div></div>
+<div id="ytBox" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status"></div>
 <div class="sleep" id="sleep" aria-hidden="true"></div>
 
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
-const APP_VERSION='1.20',APP_UPDATED='9 December 2026';
+const APP_VERSION='1.21',APP_UPDATED='12 December 2026';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const I={schedule:'M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5M16 2v4M8 2v4M3 10h5M17.5 17.5 16 16.3V14M22 16a6 6 0 1 1-12 0 6 6 0 0 1 12 0z',moon:'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9zM19 2v4M21 4h-4',sliders:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',move:'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3',eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',camera:'M16 10l5.2-3.5a.5.5 0 0 1 .8.4v10.2a.5.5 0 0 1-.8.4L16 14M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z',expand:'M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3',bell:'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',clock:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',music:'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',palette:'M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.5 3.3A1.7 1.7 0 0 1 12 22zM7.5 10.5h.01M12 7.5h.01M16.5 10.5h.01',pin:'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',table:'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18',monitor:'M2 3h20v14H2zM8 21h8M12 17v4',image:'M3 3h18v18H3zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21',play:'M7 4l13 8-13 8z',stop:'M6 6h12v12H6z',trash:'M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2',plus:'M12 5v14M5 12h14',check:'M20 6 9 17l-5-5',chev:'M6 9l6 6 6-6',rewind:'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',pause:'M6 4h4v16H6zM14 4h4v16h-4z',x:'M18 6 6 18M6 6l12 12'};
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
@@ -419,9 +444,10 @@ function showPhoto(bg,url,pos){
 
 const store={get(k,d){try{const v=localStorage.getItem('mihrab.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mihrab.'+k,JSON.stringify(v))}catch(e){}}};
 let devTz='America/Toronto';try{devTz=Intl.DateTimeFormat().resolvedOptions().timeZone||devTz}catch(e){}
-const S=Object.assign({city:'Brampton NW',lat:43.745,lng:-79.8,tz:'America/Toronto',fmt:'12',adj:0,az:{imsak:false,fajr:true,dhuhr:true,maghrib:true},snd:'chime',sleep:30,scr:'off',wxv:'hours',mot:'off',motS:'med',motA:'21:00',motB:'07:00',rot:60,tr:45,aon:'none',aonA:'07:00',aonB:'22:00',wx:'c',show:['imsak','fajr','dhuhr','maghrib'],mode:'auto',theme:'month',bgm:'scene',
+const S=Object.assign({city:'Brampton NW',lat:43.745,lng:-79.8,tz:'America/Toronto',fmt:'12',adj:0,az:{imsak:false,fajr:true,dhuhr:true,maghrib:true},snd:'chime',sleep:30,scr:'off',wxv:'hours',mot:'off',motS:'med',motA:'21:00',motB:'07:00',rot:60,tr:45,aon:'none',aonA:'07:00',aonB:'22:00',wx:'c',navh:true,camW:'off',camH:20,azv:{imsak:100,fajr:100,dhuhr:100,maghrib:100},show:['imsak','fajr','dhuhr','maghrib'],mode:'auto',theme:'month',bgm:'scene',
   sched:[{id:'ahd',name:'Duʿāʾ ʿAhd',rec:'',mode:'fajr',off:10,time:'06:30',days:[0,1,2,3,4,5,6],on:true}]},store.get('settings2',{}));
 if(!S.v3){S.bgm='cal';S.v3=1}
+S.azv=Object.assign({imsak:100,fajr:100,dhuhr:100,maghrib:100},S.azv||{});S.sched.forEach(s=>{if(s.vol==null)s.vol=100});
 const save=()=>{store.set('settings2',S);setTimeout(()=>{try{pushAlarms()}catch(e){}},0)};
 let RECS=store.get('recs',[]),TABLES=store.get('tables2',null);if(!TABLES){TABLES={bramptonnw:store.get('tables',{})}}if(!TABLES.custom){TABLES.custom={};for(const k in TABLES)if(k!=='custom')for(const y in TABLES[k])TABLES.custom[y]=Object.assign(TABLES.custom[y]||{},TABLES[k][y]);}store.set('tables2',TABLES)
 const loc=()=>{const c=CITIES.find(c=>c[0]===S.city);return c?{name:c[0],lat:c[1],lng:c[2],tz:c[3],table:c[4]}:{name:'Custom location',lat:+S.lat,lng:+S.lng,tz:S.tz||devTz}};
@@ -509,7 +535,7 @@ function scene(name,pal,dk,sx=''){STARS=dk?.85:0;return(`<svg viewBox="0 0 1600 
 const dbp=new Promise((ok,no)=>{try{const r=indexedDB.open('mihrab',1);r.onupgradeneeded=()=>r.result.createObjectStore('a');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}});
 const idb=(mode,fn)=>dbp.then(d=>new Promise((ok,no)=>{const q=fn(d.transaction('a',mode).objectStore('a'));q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}));
 const iget=k=>idb('readonly',s=>s.get(k)).catch(()=>null),iput=(k,v)=>idb('readwrite',s=>s.put(v,k)),idel=k=>idb('readwrite',s=>s.delete(k)).catch(()=>{});
-const urls={};async function recURL(id){if(urls[id])return urls[id];const b=await iget('rec-'+id);return b?(urls[id]=URL.createObjectURL(b)):null}
+const urls={};async function recURL(id){const r=RECS.find(x=>x.id===id);if(r&&r.url)return r.url;if(r&&r.yt)return null;if(urls[id])return urls[id];const b=await iget('rec-'+id);return b?(urls[id]=URL.createObjectURL(b)):null}
 
 /* ---- theme + background ---- */
 const mq=matchMedia('(prefers-color-scheme: dark)');
@@ -578,38 +604,58 @@ function nextSched(now){
 let ctx=null,audio=new Audio();
 function unlock(){if(!ctx){try{ctx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ctx&&ctx.state==='suspended')ctx.resume().catch(()=>{});$('#soundHint').textContent=''}
 document.addEventListener('pointerdown',unlock,{passive:true});
-function chime(){if(!ctx)return;const t0=ctx.currentTime;[[0,523.25],[1.4,659.25],[2.8,783.99],[5,659.25],[6.4,523.25]].forEach(([dt,f])=>[1,2.01,3.02].forEach((h,j)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f*h;g.gain.setValueAtTime(0,t0+dt);g.gain.linearRampToValueAtTime(.22/(j+1),t0+dt+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+dt+3.2);o.connect(g).connect(ctx.destination);o.start(t0+dt);o.stop(t0+dt+3.3)}))}
+function chime(vol){if(!ctx)return;const t0=ctx.currentTime,gv=(vol==null?100:vol)/100;[[0,523.25],[1.4,659.25],[2.8,783.99],[5,659.25],[6.4,523.25]].forEach(([dt,f])=>[1,2.01,3.02].forEach((h,j)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f*h;g.gain.setValueAtTime(0,t0+dt);g.gain.linearRampToValueAtTime(Math.max(.0002,.22*gv/(j+1)),t0+dt+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+dt+3.2);o.connect(g).connect(ctx.destination);o.start(t0+dt);o.stop(t0+dt+3.3)}))}
 const AZT={fajr:['صَلَاةُ الْفَجْرِ','Ṣalātul Fajr'],dhuhr:['صَلَاةُ الظُّهْرِ','Ṣalātuẓ Ẓuhr'],maghrib:['صَلَاةُ الْمَغْرِبِ','Ṣalātul Maghrib'],imsak:['الْإِمْسَاكُ','Imsāk · Fajr in 5 minutes'],test:['الْأَذَانُ','Adhān test']};
 let closeT=0,dua=new Audio();
 function closeAdhan(){$('#play').classList.remove('open');document.body.classList.remove('adhan');clearTimeout(closeT);if(typeof armSleep==='function')armSleep()}
-function stopSound(){audio.pause();if(ctx){ctx.close().catch(()=>{});ctx=null;unlock()}closeAdhan()}
-async function playAdhan(k){
-  if(!dua.paused){dua.pause();setPP()}
+/* YouTube recordings play through YouTube's own player (kept out of sight) */
+let YTP=null,ytReady=null,ytOn=false,ytEnd=null,ytWho='';
+function ytLoad(){if(window.YT&&YT.Player)return Promise.resolve();if(ytReady)return ytReady;
+  ytReady=new Promise((ok,no)=>{const pv=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{pv&&pv();ok()};const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';sc.onerror=()=>{ytReady=null;no(new Error('load'))};document.head.appendChild(sc);setTimeout(()=>{if(!(window.YT&&YT.Player)){ytReady=null;no(new Error('timeout'))}},15000)});return ytReady}
+function ytStop(){ytOn=false;ytEnd=null;ytWho='';try{YTP&&YTP.destroy()}catch(e){}YTP=null;$('#ytBox').innerHTML='';setPP()}
+async function ytPlay(vid,vol,onEnd,who){await ytLoad();ytStop();ytWho=who||'';$('#ytBox').innerHTML='<div id="ytP"></div>';ytEnd=onEnd;
+  return new Promise((ok,no)=>{let done=false;const fail=e=>{if(!done){done=true;no(e)}};setTimeout(()=>fail(new Error('slow')),20000);
+    YTP=new YT.Player('ytP',{width:320,height:180,videoId:vid,playerVars:{autoplay:1,controls:0,playsinline:1,rel:0},events:{
+      onReady:e=>{try{e.target.unMute();e.target.setVolume(Math.round(vol));e.target.playVideo()}catch(x){}},
+      onStateChange:e=>{if(e.data===1){ytOn=true;if(!done){done=true;ok()}}else if(e.data===0){const f=ytEnd;ytStop();f&&f()}else if(e.data===2){ytOn=false}setPP()},
+      onError:e=>{ytStop();fail(new Error('yt'+e.data))}}})})}
+const ytMsg='That YouTube video could not play. It may not allow playing on other sites, or the internet may be down.';
+function stopSound(){audio.pause();if(ytWho==='adhan')ytStop();if(ctx){ctx.close().catch(()=>{});ctx=null;unlock()}closeAdhan()}
+async function playAdhan(k,vo){
+  if(!dua.paused){dua.pause();setPP()}if(ytWho==='rec'){ytStop();$('#np').hidden=true}
   const[a,t]=AZT[k];$('#plA').textContent=a;$('#plT').textContent=t;
   closeP();wake();document.body.classList.add('adhan');$('#play').classList.add('open');
-  const src=k==='imsak'?'chime':S.snd,u=src!=='chime'?await recURL(src):null;
-  clearTimeout(closeT);closeT=setTimeout(closeAdhan,u?30*6e4:9e3);
-  if(u){audio.src=u;audio.onended=closeAdhan;audio.play().catch(()=>{toast('Tap the screen once so recordings can play.');chime()})}else chime();
+  const vol=vo!=null?vo:k==='test'?(S.azv[ROWS.map(r=>r[0]).find(x=>S.az[x]&&x!=='imsak')||'fajr']):S.azv[k]==null?100:S.azv[k];
+  const src=k==='imsak'?'chime':S.snd,rec=RECS.find(x=>x.id===src),u=src!=='chime'&&!(rec&&rec.yt)?await recURL(src):null;
+  clearTimeout(closeT);closeT=setTimeout(closeAdhan,u||(rec&&rec.yt)?30*6e4:9e3);
+  if(rec&&rec.yt&&src!=='chime'){ytPlay(rec.yt,vol,closeAdhan,'adhan').catch(()=>{toast(ytMsg);chime(vol);clearTimeout(closeT);closeT=setTimeout(closeAdhan,9e3)});return}
+  if(u){audio.src=u;audio.volume=Math.min(1,vol/100);audio.onended=closeAdhan;audio.play().catch(()=>{toast('Tap the screen once so recordings can play.');chime(vol)})}else chime(vol);
 }
-const setPP=()=>{const b=$('#npPP');b.innerHTML=ic(dua.paused?'play':'pause');b.setAttribute('aria-label',dua.paused?'Play':'Pause')};
-async function playRec(id,name){
+const recPlaying=()=>!dua.paused||(ytOn&&ytWho==='rec');
+const setPP=()=>{const b=$('#npPP');if(!b)return;const pl=recPlaying();b.innerHTML=ic(pl?'pause':'play');b.setAttribute('aria-label',pl?'Pause':'Play')};
+async function playRec(id,name,vol){
+  vol=vol==null?100:+vol;const rec=RECS.find(x=>x.id===id);
+  if(rec&&rec.yt){dua.pause();$('#npName').textContent=name;$('#np').hidden=false;
+    ytPlay(rec.yt,vol,()=>{$('#np').hidden=true},'rec').catch(()=>{$('#np').hidden=true;toast(ytMsg)});return}
+  if(ytWho==='rec')ytStop();
   const u=await recURL(id);if(!u){toast('That recording could not be found on this device.');return}
-  $('#npName').textContent=name;$('#np').hidden=false;dua.src=u;
-  dua.play().then(setPP).catch(()=>{setPP();toast('Tap the screen once so recordings can play, then press play.')});
+  $('#npName').textContent=name;$('#np').hidden=false;dua.src=u;dua.volume=Math.min(1,Math.max(0,vol/100));
+  dua.play().then(setPP).catch(()=>{setPP();toast(rec&&rec.url?'That online recording could not play. Check the internet, or tap the screen once and press play.':'Tap the screen once so recordings can play, then press play.')});
 }
+setInterval(()=>{if(ytWho==='rec'&&YTP&&YTP.getDuration){try{const d=YTP.getDuration();$('#npProg').style.width=(d?YTP.getCurrentTime()/d*100:0)+'%'}catch(e){}}},1000);
 dua.addEventListener('timeupdate',()=>{$('#npProg').style.width=(dua.duration?dua.currentTime/dua.duration*100:0)+'%'});
 dua.addEventListener('ended',()=>{$('#np').hidden=true;setPP()});
 dua.addEventListener('pause',setPP);dua.addEventListener('play',setPP);
-$('#npPP').onclick=()=>{unlock();dua.paused?dua.play().catch(()=>{}):dua.pause()};
-$('#npRw').onclick=()=>{dua.currentTime=Math.max(0,dua.currentTime-10)};
-$('#npX').onclick=()=>{dua.pause();$('#np').hidden=true};
+$('#npPP').onclick=()=>{unlock();if(ytWho==='rec'&&YTP){try{YTP.getPlayerState()===1?YTP.pauseVideo():YTP.playVideo()}catch(e){}return}dua.paused?dua.play().catch(()=>{}):dua.pause()};
+$('#npRw').onclick=()=>{if(ytWho==='rec'&&YTP){try{YTP.seekTo(Math.max(0,YTP.getCurrentTime()-10),true)}catch(e){}return}dua.currentTime=Math.max(0,dua.currentTime-10)};
+$('#npX').onclick=()=>{dua.pause();if(ytWho==='rec')ytStop();$('#np').hidden=true};
 $('#plStop').onclick=stopSound;
-$('#test').onclick=()=>{unlock();playAdhan('test')};$('#stopT').onclick=()=>{stopSound();dua.pause();$('#np').hidden=true};
+$('#test').onclick=()=>{unlock();playAdhan('test')};$('#stopT').onclick=()=>{stopSound();dua.pause();ytStop();$('#np').hidden=true};
 
 /* ---- screen sleep ---- */
 const sleepEl=$('#sleep');let idleT=0,wl=null;
 let editing=false;
-const busy=()=>editing||$('#play').classList.contains('open')||!dua.paused;
+const busy=()=>editing||$('#play').classList.contains('open')||!dua.paused||ytOn;
 function winAt(day,A,B){if(!day||!day.fajr)return null;const L=loc(),[y,m,d]=ymd(new Date(day.fajr.getTime()),L.tz),mins=t=>{const[a,b]=String(t).split(':').map(Number);return a*60+(b||0)};
   let a=mins(A),b=mins(B);if(b<=a)b+=1440;return[zoned(y,m,d,a,L.tz),zoned(y,m,d,b,L.tz)]}
 function pushMotion(){const A=window.MihrabApp;if(!A||!A.setMotion||!T||!TT)return;const mo=S.mot||'off',D=864e5;let win=[];
@@ -677,7 +723,7 @@ function tick(){
   {const g=parts(now,L.tz,{weekday:'long',day:'numeric',month:'long',year:'numeric'}),dn=+g.day,sf=dn%100>=11&&dn%100<=13?'th':['th','st','nd','rd'][dn%10]||'th';$('#greg').innerHTML=`${esc(g.weekday)}, ${esc(g.month)} ${dn}<sup>${sf}</sup> ${esc(g.year)}`}
   $('#hijri').textContent=hstr(hijri(now,L.tz));
   for(const k of ROWS.map(r=>r[0])){const key=dayKey+k,dt=now-T[k];if(S.az[k]&&dt>=0&&dt<9e4&&!fired[key]){fired[key]=1;store.set('fired',fired);playAdhan(k);renderList(now)}}
-  for(const sc of S.sched){if(!sc.on||!sc.rec||!sc.days.includes(wday(now,L.tz)))continue;const key=dayKey+'s'+sc.id,dt=now-schedAt(sc,T,y,m,d,L.tz);if(dt>=0&&dt<9e4&&!fired[key]){fired[key]=1;store.set('fired',fired);playRec(sc.rec,sc.name)}}
+  for(const sc of S.sched){if(!sc.on||!sc.rec||!sc.days.includes(wday(now,L.tz)))continue;const key=dayKey+'s'+sc.id,dt=now-schedAt(sc,T,y,m,d,L.tz);if(dt>=0&&dt<9e4&&!fired[key]){fired[key]=1;store.set('fired',fired);playRec(sc.rec,sc.name,sc.vol)}}
   syncCam();
   if(now.getSeconds()===0){renderList(now);if(S.bgm==='cal'||S.bgm==='photo')applyTheme();if(sleepEl.classList.contains('on')&&inAlwaysOn(now))wake()}
   if($('#wx').classList.contains('on')){const L2=loc(),k2=L2.lat+','+L2.lng+(S.wx==='f'?'fahrenheit':'celsius');if(k2!==wxKey||Date.now()-wxAt>9e5)loadWx()}
@@ -695,6 +741,40 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeP()});
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',5000)}
 $('#fs').onclick=async()=>{unlock();try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){toast('Full screen is blocked in this view. Open the page on its own, or use the tablet browser’s “Add to Home Screen”.')}try{await navigator.wakeLock.request('screen')}catch(e){}};
 
+/* ---- bottom buttons: hidden until the bottom of the screen is tapped ---- */
+let navT=0;
+function applyNav(){document.body.classList.toggle('navh',!!S.navh);if(!S.navh)document.body.classList.remove('navon')}
+function showNav(){if(!S.navh)return;document.body.classList.add('navon');armNav()}
+function armNav(){clearTimeout(navT);navT=setTimeout(()=>{if(document.querySelector('.sheet.open')||document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#nav'))return armNav();document.body.classList.remove('navon')},8000)}
+$('#navZone').addEventListener('pointerdown',e=>{e.preventDefault();showNav()});
+$('#nav').addEventListener('pointerdown',armNav);
+/* a tap on empty background (not on a widget) shows them too */
+document.addEventListener('pointerdown',e=>{if(!S.navh||editing||sleepEl.classList.contains('on'))return;const t=e.target;if(t.closest('.wg,.sheet,#nav,#np,#play,.edbar,.prev,#toast'))return;showNav()});
+document.addEventListener('pointerup',()=>{if(!document.querySelector('.sheet.open')&&document.body.classList.contains('navon'))armNav()});
+
+/* ---- recordings from a Google Drive or YouTube link ---- */
+function ytId(u){const m=String(u).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|music\.youtube\.com\/watch\?(?:.*&)?v=)([\w-]{11})/);return m?m[1]:null}
+function driveId(u){const m=String(u).match(/drive\.google\.com\/(?:file\/d\/|open\?(?:.*&)?id=|uc\?(?:.*&)?id=)([\w-]{20,})/)||String(u).match(/docs\.google\.com\/uc\?(?:.*&)?id=([\w-]{20,})/)||String(u).match(/drive\.usercontent\.google\.com\/.*[?&]id=([\w-]{20,})/);return m?m[1]:null}
+const dlWait={};
+const recMsg=t=>{$('#recMsg').textContent=t};
+function addRec(r){RECS.push(r);store.set('recs',RECS);const s0=S.sched.find(s=>!s.rec);if(s0&&RECS.length===1){s0.rec=r.id;save()}renderSched()}
+window.mihrabDl=async(id,ok,v,type,fname)=>{const w=dlWait[id];delete dlWait[id];if(!w)return;$('#recLinkAdd').disabled=false;
+  if(!ok){recMsg(String(v));return}
+  try{const parts=[];for(let i=0;;i++){const c=APP_.dlChunk(id,i);if(!c)break;const b=atob(c),u=new Uint8Array(b.length);for(let j=0;j<b.length;j++)u[j]=b.charCodeAt(j);parts.push(u)}
+    APP_.dlDone(id);await iput('rec-'+id,new Blob(parts,{type:type||'audio/mpeg'}));addRec({id,name:fname||'Google Drive recording'});$('#recLink').value='';recMsg('Added "'+(fname||'Google Drive recording')+'". It is saved on this tablet.')}
+  catch(e){recMsg('The file downloaded but could not be saved on this tablet.')}};
+const APP_=window.MihrabApp||null;
+$('#recLinkAdd').onclick=async()=>{const link=$('#recLink').value.trim();if(!link){recMsg('Paste a link first.');return}
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),yt=ytId(link),dr=driveId(link);
+  if(yt){let name='YouTube recording';try{const r=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+yt));if(r.ok)name=(await r.json()).title||name}catch(e){}
+    addRec({id,name,yt});$('#recLink').value='';recMsg('Added "'+name+'". It plays from YouTube, so the tablet needs the internet when it plays.');return}
+  if(!/^https?:\/\//i.test(link)){recMsg('That doesn\'t look like a link. Copy the share link from Google Drive or YouTube.');return}
+  const url=dr?`https://drive.usercontent.google.com/download?id=${dr}&export=download&confirm=t`:link;
+  if(APP_&&APP_.download){dlWait[id]=1;$('#recLinkAdd').disabled=true;recMsg('Downloading…');APP_.download(id,url);return}
+  recMsg('Downloading…');
+  try{const r=await fetch(url);if(!r.ok)throw 0;const b=await r.blob();if(/text\/html/.test(b.type)||b.size<1000)throw 0;await iput('rec-'+id,b);addRec({id,name:dr?'Google Drive recording':decodeURIComponent(link.split('/').pop().split('?')[0]).replace(/\.[^.]+$/,'')||'Recording'});$('#recLink').value='';recMsg('Added. It is saved on this device.')}
+  catch(e){addRec({id,name:dr?'Google Drive recording':'Online recording',url});$('#recLink').value='';recMsg('Added. This browser couldn\'t save a copy, so it will play from the internet. In the tablet app it is saved on the tablet instead.')}};
+
 /* ---- schedule UI ---- */
 const recOpts=(sel,chime)=>(chime?`<option value="chime"${sel==='chime'?' selected':''}>Gentle chime</option>`:`<option value="">Choose a recording…</option>`)+RECS.map(r=>`<option value="${esc(r.id)}"${r.id===sel?' selected':''}>${esc(r.name)}</option>`).join('');
 function renderSched(){
@@ -703,20 +783,22 @@ function renderSched(){
    <label class="f">Recording</label><select data-k="rec">${recOpts(s.rec)}</select>
    <div class="g2"><div><label class="f">When</label><select data-k="mode">${[['time','At a set time'],...[['imsak','Imsāk'],['fajr','Fajr'],['dhuhr','Ẓuhr'],['maghrib','Maghrib']].flatMap(([k,n])=>[[k+'-','Before '+n],[k,'After '+n]])].map(([v,n])=>`<option value="${v}"${s.mode===v?' selected':''}>${n}</option>`).join('')}</select></div>
    <div>${s.mode==='time'?`<label class="f">Time</label><input type="time" data-k="time" value="${esc(s.time)}">`:`<label class="f">Minutes ${s.mode.endsWith('-')?'before':'after'}</label><input type="number" min="0" max="240" data-k="off" value="${+s.off||0}">`}</div></div>
+   <label class="f">Volume</label><div class="vol"><input type="range" min="5" max="100" step="5" data-k="vol" value="${s.vol==null?100:s.vol}" aria-label="Volume for ${esc(s.name)}"><output>${s.vol==null?100:s.vol}%</output></div>
    <label class="f">Days</label><div class="days">${['S','M','T','W','T','F','S'].map((n,d)=>`<button data-day="${d}" aria-pressed="${s.days.includes(d)}" aria-label="${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d]}">${n}</button>`).join('')}</div>
    <div class="btns"><button class="btn" data-act="play">${ic('play')}Play now</button><button class="btn" data-act="del">${ic('trash')}Delete</button></div>
    ${s.rec?'':'<div class="msg">Add a recording below, then choose it here to switch this on.</div>'}</div>`).join('');
-  $('#recList').innerHTML=RECS.length?RECS.map(r=>`<div class="rec"><span>${esc(r.name)}</span><button class="btn" data-play="${esc(r.id)}">${ic('play')}Play</button><button class="btn" data-rdel="${esc(r.id)}">${ic('trash')}Remove</button></div>`).join(''):'<p class="muted">No recordings yet.</p>';
+  $('#recList').innerHTML=RECS.length?RECS.map(r=>`<div class="rec"><span>${esc(r.name)}${r.yt?'<small>YouTube · needs the internet</small>':r.url?'<small>Online · needs the internet</small>':''}</span><button class="btn" data-play="${esc(r.id)}">${ic('play')}Play</button><button class="btn" data-rdel="${esc(r.id)}">${ic('trash')}Remove</button></div>`).join(''):'<p class="muted">No recordings yet.</p>';
   $('#sSnd').innerHTML=recOpts(S.snd,1);
 }
-$('#slist').addEventListener('change',e=>{const c=e.target.closest('.sc'),k=e.target.dataset.k;if(!c||!k)return;const s=S.sched[c.dataset.i];s[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;save();if(k==='mode'||k==='rec'||k==='on')renderSched()});
+$('#slist').addEventListener('change',e=>{const c=e.target.closest('.sc'),k=e.target.dataset.k;if(!c||!k)return;const s=S.sched[c.dataset.i];s[k]=e.target.type==='checkbox'?e.target.checked:e.target.type==='range'?+e.target.value:e.target.value;save();if(k==='vol'&&!dua.paused)dua.volume=s.vol/100;if(k==='mode'||k==='rec'||k==='on')renderSched()});
+document.addEventListener('input',e=>{if(e.target.type==='range'&&e.target.closest('.vol')){const o=e.target.parentNode.querySelector('output');if(o)o.textContent=e.target.value+'%'}});
 $('#slist').addEventListener('click',e=>{const c=e.target.closest('.sc');if(!c)return;const s=S.sched[c.dataset.i],b=e.target.closest('button');if(!b)return;
   if(b.dataset.day){const d=+b.dataset.day;s.days=s.days.includes(d)?s.days.filter(x=>x!==d):[...s.days,d].sort();save();renderSched()}
-  if(b.dataset.act==='play'){unlock();s.rec?playRec(s.rec,s.name):toast('Choose a recording first.')}
+  if(b.dataset.act==='play'){unlock();s.rec?playRec(s.rec,s.name,s.vol):toast('Choose a recording first.')}
   if(b.dataset.act==='del'){S.sched.splice(c.dataset.i,1);save();renderSched()}});
-$('#sAdd').onclick=()=>{S.sched.push({id:Date.now().toString(36),name:'New recording',rec:'',mode:'time',off:0,time:'20:00',days:[0,1,2,3,4,5,6],on:true});save();renderSched()};
+$('#sAdd').onclick=()=>{S.sched.push({id:Date.now().toString(36),name:'New recording',rec:'',mode:'time',off:0,time:'20:00',days:[0,1,2,3,4,5,6],on:true,vol:100});save();renderSched()};
 $('#recUp').addEventListener('change',async e=>{for(const f of e.target.files){const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);try{await iput('rec-'+id,f);RECS.push({id,name:f.name.replace(/\.[^.]+$/,'')});const s=S.sched.find(s=>!s.rec);if(s&&RECS.length===1){s.rec=id;save()}}catch(err){toast('This browser could not save '+f.name+'.')}}store.set('recs',RECS);e.target.value='';renderSched()});
-$('#recList').addEventListener('click',async e=>{const bt=e.target.closest('button');if(!bt)return;const p=bt.dataset.play,r=bt.dataset.rdel;if(p){unlock();playRec(p,RECS.find(x=>x.id===p).name)}if(r){RECS=RECS.filter(x=>x.id!==r);store.set('recs',RECS);await idel('rec-'+r);S.sched.forEach(s=>{if(s.rec===r)s.rec=''});if(S.snd===r)S.snd='chime';save();renderSched()}});
+$('#recList').addEventListener('click',async e=>{const bt=e.target.closest('button');if(!bt)return;const p=bt.dataset.play,r=bt.dataset.rdel;if(p){unlock();playRec(p,RECS.find(x=>x.id===p).name,100)}if(r){RECS=RECS.filter(x=>x.id!==r);store.set('recs',RECS);await idel('rec-'+r);S.sched.forEach(s=>{if(s.rec===r)s.rec=''});if(S.snd===r)S.snd='chime';save();renderSched()}});
 
 /* ---- timetable paste ---- */
 const MO=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
@@ -770,13 +852,16 @@ $('#sCity').innerHTML='<optgroup label="Your own times"><option>Custom timetable
 $('#sTheme').innerHTML='<option value="month">Match the background</option>'+Object.entries(THEMES).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');
 $('#pMonth').innerHTML='<option value="0">Every month (when none is set)</option>'+MONTHS.map((n,i)=>`<option value="${i+1}">${n}</option>`).join('');
 $('#sShow').innerHTML=ALLROWS.map(([k,n])=>`<label><input type="checkbox" data-show="${k}"> ${n}</label>`).join('');
-$('#sAz').innerHTML=ROWS.map(([k,n])=>`<label class="chk"><input type="checkbox" data-az="${k}"> ${k==='imsak'?'Imsāk reminder (chime)':n}</label>`).join('');
+$('#sAz').innerHTML=ROWS.map(([k,n])=>`<div class="azr"><label class="chk"><input type="checkbox" data-az="${k}"> ${k==='imsak'?'Imsāk reminder (chime)':n}</label><span></span><button class="btn" data-aztest="${k}" aria-label="Play ${n} at this volume">${ic('play')}</button><div class="vol"><span class="muted">Volume</span><input type="range" min="5" max="100" step="5" data-azv="${k}" aria-label="${n} volume"><output></output></div></div>`).join('');
+$('#sAz').addEventListener('click',e=>{const b=e.target.closest('[data-aztest]');if(!b)return;unlock();const k=b.dataset.aztest;if(k==='imsak')chime(S.azv.imsak);else playAdhan('test',S.azv[k])});
 function fillS(){
   $('#sCity').value=CITIES.some(c=>c[0]===S.city)?S.city:'custom';$('#custom').hidden=$('#sCity').value!=='custom';
   $('#sLat').value=S.lat;$('#sLng').value=S.lng;$('#sTz').value=S.tz;$('#sFmt').value=S.fmt;$('#sMot').value=S.mot||'off';$('#sMotS').value=S.motS||'med';$('#sMotA').value=S.motA;$('#sMotB').value=S.motB;$('#motT').hidden=S.mot!=='custom';$('#sRot').value=S.rot;$('#sOp').value=S.tr;$('#sOpV').textContent=S.tr+'%';$('#rotBox').hidden=!(S.bgm==='cal'||S.bgm==='photo');$('#sAon').value=S.aon;$('#sAonA').value=S.aonA;$('#sAonB').value=S.aonB;$('#aonT').hidden=S.aon!=='custom';$('#sOff').value=S.scr||'off';$('#sWx').value=S.wx==='f'?'f':'c';$('#sWxv').value=S.wxv||'hours';$('#sSleep').value=S.sleep||0;$('#sAdj').value=S.adj;
   $('#sMode').value=S.mode;$('#sTheme').value=S.theme;$('#sBg').value=S.bgm;$('#pMonth').value=S._m||1;
   const L=loc(),[y,mo]=ymd(new Date(),L.tz);$('#ttYear').value=mo===12?y+1:y;
   $$('[data-az]').forEach(c=>c.checked=!!S.az[c.dataset.az]);
+  $$('[data-azv]').forEach(c=>{c.value=S.azv[c.dataset.azv];c.parentNode.querySelector('output').textContent=c.value+'%'});
+  $('#sNav').value=S.navh?'1':'0';$('#cW').value=S.camW||'off';$('#cH').value=String(S.camH||20);
   $$('[data-show]').forEach(c=>c.checked=S.show.includes(c.dataset.show));
 }
 function applyS(){
@@ -785,6 +870,9 @@ function applyS(){
   const tz=$('#sTz').value.trim();try{new Intl.DateTimeFormat('en',{timeZone:tz});S.tz=tz}catch(e){if(tz)toast('That time zone was not recognised. Try a name like America/Toronto.')}
   S.fmt=$('#sFmt').value;S.mot=$('#sMot').value;S.motS=$('#sMotS').value;S.motA=$('#sMotA').value||'21:00';S.motB=$('#sMotB').value||'07:00';$('#motT').hidden=S.mot!=='custom';if(window.MihrabApp&&MihrabApp.alarmStatus)setTimeout(()=>{try{renderAlarmStatus()}catch(e){}},400);S.rot=+$('#sRot').value;S.tr=+$('#sOp').value;S.aon=$('#sAon').value;S.aonA=$('#sAonA').value||'07:00';S.aonB=$('#sAonB').value||'22:00';$('#aonT').hidden=S.aon!=='custom';$('#rotBox').hidden=!(S.bgm==='cal'||S.bgm==='photo');applyGlass();S.scr=$('#sOff').value;if(window.MihrabApp&&MihrabApp.sleepMode)MihrabApp.sleepMode(S.scr);S.wx=$('#sWx').value;S.wxv=$('#sWxv').value;renderWx();S.sleep=+$('#sSleep').value;S.adj=+$('#sAdj').value;S.snd=$('#sSnd').value;S.mode=$('#sMode').value;S.theme=$('#sTheme').value;S.bgm=$('#sBg').value;
   $$('[data-az]').forEach(x=>S.az[x.dataset.az]=x.checked);
+  $$('[data-azv]').forEach(x=>S.azv[x.dataset.azv]=+x.value);
+  S.navh=$('#sNav').value==='1';applyNav();
+  const w0=S.camW+':'+S.camH;S.camW=$('#cW').value;S.camH=+$('#cH').value;if(w0!==S.camW+':'+S.camH)pushWatch();
   const sh=[...$$('[data-show]')].filter(x=>x.checked).map(x=>x.dataset.show);if(sh.length)S.show=sh;else $$('[data-show]').forEach(c=>c.checked=S.show.includes(c.dataset.show));
   save();recompute(new Date());tick();
 }
@@ -873,6 +961,11 @@ function renderAlarmStatus(){
 }
 $('#alStat').addEventListener('click',e=>{const b=e.target.closest('[data-fix]');if(b&&window.MihrabApp)MihrabApp.openSetting(b.dataset.fix)});
 $('#motStat').addEventListener('click',e=>{const b=e.target.closest('[data-fix]');if(b&&window.MihrabApp)MihrabApp.openSetting(b.dataset.fix)});
+/* ---- camera full screen when someone comes (Android app) ---- */
+function pushWatch(){const A=window.MihrabApp;if(!A||!A.setWatch)return;try{A.setWatch(JSON.stringify({mode:S.camW||'off',hold:+S.camH||20}))}catch(e){}setTimeout(renderWatch,2500)}
+function renderWatch(){const A=window.MihrabApp;if(!A||!A.watchStatus)return;let w={};try{w=JSON.parse(A.watchStatus())}catch(e){}
+  const on=(S.camW||'off')!=='off',m={ok:w.motion?'Watching the camera for movement.':'Watching the camera for people.',nosupport:'This camera has no person detection, so it is watching for movement instead.',unreachable:'Can\'t reach the camera. Check the address, and that HTTP or HTTPS is turned on for the camera in the Reolink app.',login:'The camera didn\'t accept the username or password.',off:$('#cIp').value?'Starting…':'Save the camera\'s address first.'};
+  $('#cWStat').innerHTML=on?`<div class="alrow${w.state==='ok'?'':' warn'}"><span>${esc(m[w.state]||'Starting…')}</span></div>`:''}
 /* ---- inside the Android app ---- */
 const APP=window.MihrabApp||null;
 window.mihrabBack=()=>{if(document.querySelector('.sheet.open'))closeP()};
@@ -885,9 +978,10 @@ if(APP){
   $('#camBtn').onclick=()=>APP.openCamera();$('#cOpen').onclick=()=>APP.openCamera();$('#cReo').onclick=()=>APP.openReolink();
   const fillCam=()=>{let c={};try{c=JSON.parse(APP.getCamera())}catch(e){}$('#cIp').value=c.ip||'';$('#cUser').value=c.user||'admin';$('#cQ').value=c.quality||'sub';$('#cPass').value='';$('#cPass').placeholder=c.hasPass?'Saved (type to change)':'';$('#camSub').textContent=c.ip?'Camera at '+c.ip:'Not set up yet'};
   fillCam();camReady=!!$('#cIp').value;if(APP.setMotion){$('#motSec').hidden=false}
+  if(APP.setWatch){pushWatch();$('[data-open="settings"]').addEventListener('click',()=>setTimeout(renderWatch,300))}else{$('#cW').closest('.g2').hidden=true;$('#cW').closest('.g2').previousElementSibling.hidden=true;$('#cW').closest('.g2').previousElementSibling.previousElementSibling.hidden=true}
   window.mihrabMotion=()=>{if(editing)return;if(sleepEl.classList.contains('on'))wake();else armSleep()};
   $('#cSave').onclick=()=>{setTimeout(()=>{camReady=!!$('#cIp').value;applyLayout()},50);const ip=$('#cIp').value.trim();if(ip&&!/^[\w.-]+$/.test(ip)){$('#cMsg').textContent='Enter just the address, like 192.168.1.50.';return}
-    APP.setCamera(JSON.stringify({ip,user:$('#cUser').value.trim()||'admin',pass:$('#cPass').value,quality:$('#cQ').value,port:554}));fillCam();$('#cMsg').textContent='Saved. Tap Open camera to check it.'};
+    APP.setCamera(JSON.stringify({ip,user:$('#cUser').value.trim()||'admin',pass:$('#cPass').value,quality:$('#cQ').value,port:554}));fillCam();$('#cMsg').textContent='Saved. Tap Open camera to check it.';setTimeout(renderWatch,2500)};
   new MutationObserver(()=>{dropAwake();try{APP.dim(sleepEl.classList.contains('on'))}catch(e){}}).observe(sleepEl,{attributes:true,attributeFilter:['class']});
   dropAwake();
   unlock();
@@ -896,7 +990,8 @@ if(APP){
 $('#ver').textContent=`Mihrab Home Clock · version ${APP_VERSION} · updated ${APP_UPDATED}`;
 recompute(new Date());fillS();renderSched();fillS();tick();
 addEventListener('hashchange',()=>{recompute(new Date());tick()});
-applyGlass();applyLayout();setInterval(tick,1000);armSleep();loadData();
+applyGlass();applyLayout();applyNav();setInterval(tick,1000);armSleep();loadData();
+if(S.navh&&!store.get('navHint',0)){store.set('navHint',1);setTimeout(()=>toast('The buttons are tucked away. Tap the bottom of the screen to show them.'),2500)}
 try{if(window.MihrabApp&&MihrabApp.ready)MihrabApp.ready()}catch(e){}
 }
 </script>

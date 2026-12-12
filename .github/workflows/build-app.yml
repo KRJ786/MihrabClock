@@ -112,6 +112,7 @@ jobs:
               <uses-permission android:name="android.permission.CAMERA" />
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
               <uses-feature android:name="android.hardware.camera.front" android:required="false" />
               <uses-feature android:name="android.hardware.camera" android:required="false" />
               <queries>
@@ -141,6 +142,9 @@ jobs:
                       android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density" />
                   <receiver android:name=".AlarmReceiver" android:exported="false" />
                   <service android:name=".MotionService" android:exported="false" android:foregroundServiceType="camera" />
+                  <service android:name=".WatchService" android:exported="false" android:foregroundServiceType="specialUse">
+                      <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Shows the home security camera when it detects a visitor" />
+                  </service>
                   <receiver android:name=".BootReceiver" android:exported="true">
                       <intent-filter>
                           <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -181,6 +185,13 @@ jobs:
                   } catch (Exception ignored) { }
                   Alarms.wake(c, label);
                   Alarms.scheduleNext(c);
+                  // stay alive long enough to remove the wake-up notification after 3 seconds
+                  final PendingResult pr = goAsync();
+                  final Context app = c.getApplicationContext();
+                  new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                      Alarms.clearNote(app);
+                      pr.finish();
+                  }, Alarms.NOTE_MS + 300);
               }
           }
           MIHRAB_EOF
@@ -197,6 +208,8 @@ jobs:
           import android.content.Intent;
           import android.content.SharedPreferences;
           import android.os.Build;
+          import android.os.Handler;
+          import android.os.Looper;
           import android.os.PowerManager;
 
           import org.json.JSONArray;
@@ -208,6 +221,7 @@ jobs:
               static final long LEAD_MS = 30 * 1000;          // turn the screen on 30 s early
               static final String CHANNEL = "wake";
               static final int NOTE_ID = 1;
+              static final long NOTE_MS = 3 * 1000;           // the wake-up notification disappears after 3 s
 
               private Alarms() { }
 
@@ -257,10 +271,16 @@ jobs:
               }
 
               static PendingIntent openPI(Context c) {
+                  return openPI(c, false);
+              }
+
+              /** cam=true also opens the camera full screen once the clock is in front. */
+              static PendingIntent openPI(Context c, boolean cam) {
                   Intent i = new Intent(c, MainActivity.class);
                   i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                   i.putExtra("wake", true);
-                  return PendingIntent.getActivity(c, 1, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                  if (cam) i.putExtra("cam", true);
+                  return PendingIntent.getActivity(c, cam ? 4 : 1, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
               }
 
               static void scheduleNext(Context c) {
@@ -294,6 +314,12 @@ jobs:
 
               /** Brings the clock to the front and turns the screen on (works with the screen off). */
               static void wake(Context c, String label) {
+                  wake(c, label, false);
+              }
+
+              /** The notification is only the key that lets Android bring the clock forward with the
+               *  screen off; it is removed after 3 seconds so it never sits in the notification shade. */
+              static void wake(Context c, String label, boolean cam) {
                   ensureChannel(c);
                   PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
                   if (pm != null) {
@@ -308,13 +334,16 @@ jobs:
                           .setContentText("Tap to open the clock")
                           .setCategory(Notification.CATEGORY_ALARM)
                           .setVisibility(Notification.VISIBILITY_PUBLIC)
-                          .setFullScreenIntent(openPI(c), true)
-                          .setContentIntent(openPI(c))
+                          .setFullScreenIntent(openPI(c, cam), true)
+                          .setContentIntent(openPI(c, cam))
                           .setAutoCancel(true)
-                          .setTimeoutAfter(3 * 60 * 1000)
+                          .setOnlyAlertOnce(true)
+                          .setTimeoutAfter(NOTE_MS)
                           .build();
                   NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
                   try { nm.notify(NOTE_ID, n); } catch (SecurityException ignored) { }
+                  final Context app = c.getApplicationContext();
+                  new Handler(Looper.getMainLooper()).postDelayed(() -> clearNote(app), NOTE_MS);
               }
 
               static void clearNote(Context c) {
@@ -336,6 +365,9 @@ jobs:
               @Override
               public void onReceive(Context c, Intent intent) {
                   Alarms.scheduleNext(c);
+                  // keep watching the camera after a restart or an app update
+                  try { WatchService.configure(c, WatchService.prefs(c).getString("cfg", "{}")); } catch (Exception ignored) { }
+                  try { MotionService.configure(c, MotionService.prefs(c).getString("cfg", "{}")); } catch (Exception ignored) { }
               }
           }
           MIHRAB_EOF
@@ -349,6 +381,7 @@ jobs:
           import android.graphics.drawable.Drawable;
           import android.graphics.drawable.GradientDrawable;
           import android.net.Uri;
+          import android.os.Build;
           import android.os.Bundle;
           import android.os.Handler;
           import android.os.Looper;
@@ -386,6 +419,17 @@ jobs:
               private final Handler handler = new Handler(Looper.getMainLooper());
               private final Runnable autoClose = this::finish;
               private final Runnable retry = this::start;
+              /** Opened because the camera saw someone: close again once they've gone. */
+              static volatile boolean showing = false;
+              private boolean auto = false;
+              private final Runnable gone = new Runnable() {
+                  @Override
+                  public void run() {
+                      if (!auto) return;
+                      if (System.currentTimeMillis() - WatchService.lastSeen > WatchService.holdMs) { finish(); return; }
+                      handler.postDelayed(this, 1000);
+                  }
+              };
 
               private PlayerView view;
               private TextView status;
@@ -435,6 +479,8 @@ jobs:
               protected void onCreate(Bundle saved) {
                   super.onCreate(saved);
                   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                  auto = getIntent() != null && getIntent().getBooleanExtra("auto", false);
+                  if (auto && Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
 
                   FrameLayout root = new FrameLayout(this);
                   root.setBackgroundColor(Color.BLACK);
@@ -606,8 +652,10 @@ jobs:
               @Override
               protected void onStart() {
                   super.onStart();
+                  showing = true;
                   start();
                   handler.postDelayed(autoClose, AUTO_CLOSE_MS);
+                  if (auto) handler.postDelayed(gone, 3000);
               }
 
               @Override
@@ -615,10 +663,15 @@ jobs:
                   super.onStop();
                   handler.removeCallbacksAndMessages(null);
                   release();
+                  showing = false;
+                  // opened automatically: don't stay behind the clock when it goes to the background
+                  if (auto && !isFinishing()) finish();
               }
 
               @Override
               public boolean dispatchTouchEvent(MotionEvent ev) {
+                  // touched: the person watching wants it to stay open, so stop closing it when the visitor leaves
+                  if (auto) { auto = false; handler.removeCallbacks(gone); }
                   handler.removeCallbacks(autoClose);
                   handler.postDelayed(autoClose, AUTO_CLOSE_MS);
                   scaler.onTouchEvent(ev);
@@ -673,6 +726,14 @@ jobs:
 
           import org.json.JSONObject;
 
+          import android.util.Base64;
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.InputStream;
+          import java.io.RandomAccessFile;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+
           import android.Manifest;
           import android.content.pm.PackageManager;
           import android.graphics.Outline;
@@ -702,6 +763,8 @@ jobs:
               private final Handler handler = new Handler(Looper.getMainLooper());
               private boolean ready = false;
               private boolean pendingWake = false;
+              /** True while the clock is on screen (used to open the camera directly when someone arrives). */
+              static volatile boolean inFront = false;
 
               /* live camera widget: a video view laid over the clock page where its camera box is */
               private FrameLayout camBox;
@@ -846,6 +909,7 @@ jobs:
 
                   load();
                   if (getIntent() != null && getIntent().getBooleanExtra("wake", false)) handleWake();
+                  if (getIntent() != null && getIntent().getBooleanExtra("cam", false)) handler.postDelayed(this::openVisitorCam, 800);
                   if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 3);
                   Alarms.ensureChannel(this);
                   Alarms.scheduleNext(this);
@@ -853,11 +917,22 @@ jobs:
                       if (ready) web.evaluateJavascript("window.mihrabMotion&&mihrabMotion()", null);
                   });
                   MotionService.configure(this, MotionService.prefs(this).getString("cfg", "{}"));
+                  WatchService.listener = () -> runOnUiThread(this::openVisitorCam);
+                  WatchService.configure(this, WatchService.prefs(this).getString("cfg", "{}"));
+              }
+
+              /** The camera saw someone: show it full screen; it closes itself when they've gone. */
+              private void openVisitorCam() {
+                  if (CameraActivity.showing) return;
+                  Intent i = new Intent(this, CameraActivity.class);
+                  i.putExtra("auto", true);
+                  try { startActivity(i); } catch (Exception ignored) { }
               }
 
               @Override
               protected void onDestroy() {
                   MotionService.listener = null;
+                  WatchService.listener = null;
                   releaseCam();
                   super.onDestroy();
               }
@@ -866,6 +941,7 @@ jobs:
               protected void onPause() {
                   super.onPause();
                   resumed = false;
+                  inFront = false;
                   releaseCam();
               }
 
@@ -939,6 +1015,7 @@ jobs:
               protected void onResume() {
                   super.onResume();
                   resumed = true;
+                  inFront = true;
                   if (camVis) startCam();
                   if (ready) web.evaluateJavascript("window.mihrabWake&&mihrabWake()", null);
               }
@@ -948,6 +1025,10 @@ jobs:
                   super.onNewIntent(intent);
                   setIntent(intent);
                   if (intent.getBooleanExtra("wake", false)) handleWake();
+                  if (intent.getBooleanExtra("cam", false)) {
+                      intent.removeExtra("cam");
+                      openVisitorCam();
+                  }
               }
 
               /** Woken by an alarm: show over the lock screen, turn the screen on, wake the clock page. */
@@ -1224,7 +1305,96 @@ jobs:
                           if (!pass.isEmpty()) e.putString("pass", pass);
                           if (o.optBoolean("clearPass", false)) e.remove("pass");
                           e.apply();
+                          runOnUiThread(() -> WatchService.configure(MainActivity.this, WatchService.prefs(MainActivity.this).getString("cfg", "{}")));
                       } catch (Exception ignored) { }
+                  }
+
+                  /** Show the camera full screen when someone is there: {"mode":"off|person|motion","hold":20} */
+                  @JavascriptInterface
+                  public void setWatch(String json) {
+                      runOnUiThread(() -> WatchService.configure(MainActivity.this, json));
+                  }
+
+                  @JavascriptInterface
+                  public String watchStatus() {
+                      try {
+                          JSONObject o = new JSONObject();
+                          o.put("state", WatchService.state);
+                          o.put("motion", WatchService.usingMotion);
+                          o.put("seen", System.currentTimeMillis() - WatchService.lastSeen < 3000);
+                          return o.toString();
+                      } catch (Exception e) {
+                          return "{}";
+                      }
+                  }
+
+                  /** Download an audio file (for example from Google Drive) for the clock to keep.
+                   *  Answers later with mihrabDl(id, ok, sizeOrMessage, mimeType). */
+                  @JavascriptInterface
+                  public void download(String id, String url) {
+                      new Thread(() -> {
+                          File f = new File(getCacheDir(), "dl-" + id.replaceAll("[^A-Za-z0-9]", ""));
+                          String type = "audio/mpeg";
+                          String err = null, name = "";
+                          try {
+                              HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                              c.setInstanceFollowRedirects(true);
+                              c.setConnectTimeout(15000);
+                              c.setReadTimeout(30000);
+                              int code = c.getResponseCode();
+                              String ct = c.getContentType() == null ? "" : c.getContentType().toLowerCase();
+                              String cd = c.getHeaderField("Content-Disposition");
+                              if (cd != null) {
+                                  java.util.regex.Matcher mm = java.util.regex.Pattern.compile("filename\\*?=(?:UTF-8'')?\"?([^\";]+)").matcher(cd);
+                                  if (mm.find()) { try { name = java.net.URLDecoder.decode(mm.group(1), "UTF-8"); } catch (Exception ignored) { name = mm.group(1); } }
+                              }
+                              if (code != 200) err = "The link answered with error " + code + ".";
+                              else if (ct.startsWith("text/html")) err = "That link opens a web page, not an audio file. In Google Drive, share the file as \"Anyone with the link\".";
+                              else {
+                                  if (ct.startsWith("audio/") || ct.startsWith("video/")) type = ct.split(";")[0];
+                                  long total = 0;
+                                  try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(f)) {
+                                      byte[] b = new byte[65536];
+                                      int n;
+                                      while ((n = in.read(b)) > 0) {
+                                          total += n;
+                                          if (total > 80L * 1024 * 1024) throw new Exception("The file is too big (over 80 MB).");
+                                          out.write(b, 0, n);
+                                      }
+                                  }
+                                  if (total < 1000) err = "The file is empty or couldn't be downloaded.";
+                              }
+                              c.disconnect();
+                          } catch (Exception e) {
+                              err = e.getMessage() == null ? "Couldn't download that link." : e.getMessage();
+                          }
+                          final String msg = err, mt = type, nm = name.replaceAll("\\.[A-Za-z0-9]{2,4}$", "");
+                          final long size = f.length();
+                          runOnUiThread(() -> web.evaluateJavascript("window.mihrabDl&&mihrabDl(" + JSONObject.quote(id) + ","
+                                  + (msg == null) + "," + (msg == null ? String.valueOf(size) : JSONObject.quote(msg)) + "," + JSONObject.quote(mt) + "," + JSONObject.quote(nm) + ")", null));
+                      }).start();
+                  }
+
+                  /** Piece i (768 KB) of a downloaded file, as base64; "" after the end. */
+                  @JavascriptInterface
+                  public String dlChunk(String id, int i) {
+                      File f = new File(getCacheDir(), "dl-" + id.replaceAll("[^A-Za-z0-9]", ""));
+                      int size = 768 * 1024;
+                      try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
+                          long at = (long) i * size;
+                          if (at >= r.length()) return "";
+                          byte[] b = new byte[(int) Math.min(size, r.length() - at)];
+                          r.seek(at);
+                          r.readFully(b);
+                          return Base64.encodeToString(b, Base64.NO_WRAP);
+                      } catch (Exception e) {
+                          return "";
+                      }
+                  }
+
+                  @JavascriptInterface
+                  public void dlDone(String id) {
+                      new File(getCacheDir(), "dl-" + id.replaceAll("[^A-Za-z0-9]", "")).delete();
                   }
 
                   /** Turn the backlight right down while the clock shows its black screen. */
@@ -1550,6 +1720,317 @@ jobs:
                   try { unregisterReceiver(screen); } catch (Exception ignored) { }
                   thread.quitSafely();
                   active = false;
+                  super.onDestroy();
+              }
+
+              @Override
+              public IBinder onBind(Intent intent) {
+                  return null;
+              }
+          }
+          MIHRAB_EOF
+          mkdir -p "$(dirname 'app/src/main/java/com/krj786/mihrabclock/WatchService.java')"
+          cat > 'app/src/main/java/com/krj786/mihrabclock/WatchService.java' <<'MIHRAB_EOF'
+          package com.krj786.mihrabclock;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.app.Service;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.content.pm.ServiceInfo;
+          import android.os.Build;
+          import android.os.Handler;
+          import android.os.HandlerThread;
+          import android.os.IBinder;
+          import android.os.Looper;
+          import android.os.PowerManager;
+
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
+          import java.io.ByteArrayOutputStream;
+          import java.io.InputStream;
+          import java.io.OutputStream;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import java.net.URLEncoder;
+          import java.security.cert.X509Certificate;
+
+          import javax.net.ssl.HttpsURLConnection;
+          import javax.net.ssl.SSLContext;
+          import javax.net.ssl.TrustManager;
+          import javax.net.ssl.X509TrustManager;
+
+          /** Asks the Reolink camera every second whether it sees a person (or any motion).
+           *  When it does, the clock wakes and shows the camera full screen; CameraActivity
+           *  closes itself again once the camera has seen nobody for a while.
+           *  Uses the camera's own detection over the home Wi-Fi; nothing is recorded or sent elsewhere. */
+          public class WatchService extends Service {
+              interface Listener { void onSeen(); }
+
+              static volatile Listener listener;
+              /** Last time the camera reported someone (epoch ms), and the setting for how long to wait after. */
+              static volatile long lastSeen = 0;
+              static volatile long holdMs = 20000;
+              /** ok, unreachable, login, nosupport, off */
+              static volatile String state = "off";
+              static volatile boolean usingMotion = false;
+
+              private static final int NOTE_ID = 3;
+              private static final String CHANNEL = "watch";
+
+              private HandlerThread thread;
+              private Handler bg;
+              private final Handler main = new Handler(Looper.getMainLooper());
+              private boolean seenBefore = false;
+              private String token = null;
+              private long tokenUntil = 0;
+              private String scheme = null;   // "http" or "https", whichever the camera answers on
+              private int fails = 0;
+
+              static SharedPreferences prefs(Context c) {
+                  return c.getSharedPreferences("watch", Context.MODE_PRIVATE);
+              }
+
+              /** {"mode":"off|person|motion","hold":20} */
+              static void configure(Context c, String json) {
+                  String mode = "off";
+                  try {
+                      JSONObject o = new JSONObject(json);
+                      mode = o.optString("mode", "off");
+                      holdMs = Math.max(5, o.optInt("hold", 20)) * 1000L;
+                  } catch (Exception ignored) { }
+                  prefs(c).edit().putString("cfg", json).apply();
+                  Intent i = new Intent(c, WatchService.class);
+                  boolean hasCam = !MainActivity.prefs(c).getString("ip", "").trim().isEmpty();
+                  if (!"off".equals(mode) && hasCam) {
+                      try { c.startForegroundService(i); } catch (Exception ignored) { }
+                  } else {
+                      state = "off";
+                      c.stopService(i);
+                  }
+              }
+
+              private String mode() {
+                  try { return new JSONObject(prefs(this).getString("cfg", "{}")).optString("mode", "off"); } catch (Exception e) { return "off"; }
+              }
+
+              @Override
+              public void onCreate() {
+                  super.onCreate();
+                  thread = new HandlerThread("watch");
+                  thread.start();
+                  bg = new Handler(thread.getLooper());
+                  try {
+                      holdMs = Math.max(5, new JSONObject(prefs(this).getString("cfg", "{}")).optInt("hold", 20)) * 1000L;
+                  } catch (Exception ignored) { }
+              }
+
+              @Override
+              public int onStartCommand(Intent intent, int flags, int startId) {
+                  NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                  if (nm.getNotificationChannel(CHANNEL) == null) {
+                      NotificationChannel ch = new NotificationChannel(CHANNEL, "Camera watch", NotificationManager.IMPORTANCE_MIN);
+                      ch.setDescription("Shown while the clock watches the camera for visitors");
+                      ch.setShowBadge(false);
+                      nm.createNotificationChannel(ch);
+                  }
+                  PendingIntent open = PendingIntent.getActivity(this, 5, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+                  Notification n = new Notification.Builder(this, CHANNEL)
+                          .setSmallIcon(R.drawable.ic_stat)
+                          .setContentTitle("Watching the camera")
+                          .setContentText("The camera opens full screen when someone is there")
+                          .setContentIntent(open)
+                          .setOngoing(true)
+                          .build();
+                  try {
+                      if (Build.VERSION.SDK_INT >= 34) startForeground(NOTE_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+                      else startForeground(NOTE_ID, n);
+                  } catch (Exception e) {
+                      stopSelf();
+                      return START_NOT_STICKY;
+                  }
+                  bg.removeCallbacks(poll);
+                  bg.post(poll);
+                  return START_STICKY;
+              }
+
+              private final Runnable poll = new Runnable() {
+                  @Override
+                  public void run() {
+                      long wait = 1000;
+                      try {
+                          String m = mode();
+                          if ("off".equals(m)) { stopSelf(); return; }
+                          Boolean seen = ask(m);
+                          if (seen == null) {
+                              fails++;
+                              wait = fails > 5 ? 15000 : 3000;   // camera offline: don't hammer it
+                          } else {
+                              fails = 0;
+                              if (seen) {
+                                  lastSeen = System.currentTimeMillis();
+                                  if (!seenBefore) main.post(WatchService.this::arrived);
+                              }
+                              seenBefore = seen;
+                          }
+                      } catch (Exception e) {
+                          state = "unreachable";
+                          wait = 5000;
+                      }
+                      bg.postDelayed(this, wait);
+                  }
+              };
+
+              /** Someone has just appeared: bring the clock forward with the camera full screen. */
+              private void arrived() {
+                  if (CameraActivity.showing) return;
+                  Listener l = listener;
+                  PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                  boolean screenOn = pm != null && pm.isInteractive();
+                  if (screenOn && l != null && MainActivity.inFront) l.onSeen();
+                  else Alarms.wake(this, "Someone is at the camera", true);
+              }
+
+              /** true = someone there, false = nobody, null = couldn't ask. */
+              private Boolean ask(String m) throws Exception {
+                  SharedPreferences p = MainActivity.prefs(this);
+                  String ip = p.getString("ip", "").trim();
+                  if (ip.isEmpty()) { state = "off"; return null; }
+                  String user = p.getString("user", "admin"), pass = p.getString("pass", "");
+                  boolean person = "person".equals(m);
+                  JSONObject v = command(ip, user, pass, person ? "GetAiState" : "GetMdState");
+                  if (v == null) return null;
+                  if (person) {
+                      JSONObject ppl = v.optJSONObject("people");
+                      if (ppl == null && v.optJSONObject("value") != null) ppl = v.optJSONObject("value").optJSONObject("people");
+                      if (ppl != null && ppl.optInt("support", 1) != 0) {
+                          state = "ok";
+                          usingMotion = false;
+                          return ppl.optInt("alarm_state", 0) == 1;
+                      }
+                      // this camera has no person detection: fall back to motion
+                      JSONObject md = command(ip, user, pass, "GetMdState");
+                      if (md == null) return null;
+                      state = "nosupport";
+                      usingMotion = true;
+                      return md.optInt("state", 0) == 1;
+                  }
+                  state = "ok";
+                  usingMotion = true;
+                  return v.optInt("state", 0) == 1;
+              }
+
+              /** Runs one Reolink API command and returns its "value" object. */
+              private JSONObject command(String ip, String user, String pass, String cmd) throws Exception {
+                  String[] order = scheme != null ? new String[]{scheme} : new String[]{"http", "https"};
+                  for (String sc : order) {
+                      String auth = token != null && System.currentTimeMillis() < tokenUntil
+                              ? "&token=" + token
+                              : "&user=" + enc(user) + "&password=" + enc(pass);
+                      String body;
+                      try {
+                          body = get(sc + "://" + ip + "/cgi-bin/api.cgi?cmd=" + cmd + "&channel=0" + auth);
+                      } catch (Exception e) {
+                          if (scheme != null) { scheme = null; }
+                          continue;
+                      }
+                      scheme = sc;
+                      JSONObject r = new JSONArray(body).getJSONObject(0);
+                      if (r.optInt("code", -1) == 0) return r.optJSONObject("value");
+                      JSONObject err = r.optJSONObject("error");
+                      int rsp = err == null ? 0 : err.optInt("rspCode", 0);
+                      if (rsp == -6 || rsp == -7 || rsp == -27) {
+                          // needs a login token (newer firmware), or the password is wrong
+                          if (login(sc, ip, user, pass)) {
+                              String b2 = get(sc + "://" + ip + "/cgi-bin/api.cgi?cmd=" + cmd + "&channel=0&token=" + token);
+                              JSONObject r2 = new JSONArray(b2).getJSONObject(0);
+                              if (r2.optInt("code", -1) == 0) return r2.optJSONObject("value");
+                          }
+                          state = "login";
+                          return null;
+                      }
+                      state = "nosupport";
+                      return new JSONObject();
+                  }
+                  state = "unreachable";
+                  return null;
+              }
+
+              private boolean login(String sc, String ip, String user, String pass) {
+                  try {
+                      JSONObject u = new JSONObject().put("userName", user).put("password", pass);
+                      JSONArray req = new JSONArray().put(new JSONObject().put("cmd", "Login")
+                              .put("param", new JSONObject().put("User", u)));
+                      String body = post(sc + "://" + ip + "/cgi-bin/api.cgi?cmd=Login", req.toString());
+                      JSONObject r = new JSONArray(body).getJSONObject(0);
+                      if (r.optInt("code", -1) != 0) return false;
+                      JSONObject t = r.getJSONObject("value").getJSONObject("Token");
+                      token = t.getString("name");
+                      tokenUntil = System.currentTimeMillis() + Math.max(60, t.optInt("leaseTime", 3600) - 60) * 1000L;
+                      return true;
+                  } catch (Exception e) {
+                      return false;
+                  }
+              }
+
+              private static String enc(String s) throws Exception {
+                  return URLEncoder.encode(s, "UTF-8");
+              }
+
+              private static HttpURLConnection conn(String u) throws Exception {
+                  HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
+                  c.setConnectTimeout(3000);
+                  c.setReadTimeout(4000);
+                  if (c instanceof HttpsURLConnection) {
+                      // the camera uses its own self-signed certificate on the home network
+                      HttpsURLConnection h = (HttpsURLConnection) c;
+                      SSLContext ctx = SSLContext.getInstance("TLS");
+                      ctx.init(null, new TrustManager[]{new X509TrustManager() {
+                          public void checkClientTrusted(X509Certificate[] ch, String a) { }
+                          public void checkServerTrusted(X509Certificate[] ch, String a) { }
+                          public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
+                      }}, null);
+                      h.setSSLSocketFactory(ctx.getSocketFactory());
+                      h.setHostnameVerifier((host, s) -> true);
+                  }
+                  return c;
+              }
+
+              private static String read(HttpURLConnection c) throws Exception {
+                  try (InputStream in = c.getInputStream()) {
+                      ByteArrayOutputStream o = new ByteArrayOutputStream();
+                      byte[] b = new byte[4096];
+                      int n;
+                      while ((n = in.read(b)) > 0) o.write(b, 0, n);
+                      return o.toString("UTF-8");
+                  } finally {
+                      c.disconnect();
+                  }
+              }
+
+              private static String get(String u) throws Exception {
+                  return read(conn(u));
+              }
+
+              private static String post(String u, String json) throws Exception {
+                  HttpURLConnection c = conn(u);
+                  c.setRequestMethod("POST");
+                  c.setDoOutput(true);
+                  c.setRequestProperty("Content-Type", "application/json");
+                  try (OutputStream o = c.getOutputStream()) { o.write(json.getBytes("UTF-8")); }
+                  return read(c);
+              }
+
+              @Override
+              public void onDestroy() {
+                  bg.removeCallbacks(poll);
+                  thread.quitSafely();
+                  state = "off";
                   super.onDestroy();
               }
 

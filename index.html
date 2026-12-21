@@ -214,6 +214,18 @@ a{color:var(--tile)}
 .linkRow{display:flex;gap:8px}.linkRow input{flex:1;min-width:0}
 .vol{display:flex;align-items:center;gap:10px;font-size:15px}.vol input[type=range]{flex:1;accent-color:var(--tile)}.vol output{min-width:3.2em;text-align:end;font-variant-numeric:tabular-nums}
 .azr{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px 12px;padding:8px 0;border-bottom:1px solid var(--line)}.azr .vol{grid-column:1/-1}
+
+.zoneEd{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:clamp(10px,2vw,28px)}
+.zoneEd[hidden]{display:none}
+.zoneIn{background:var(--panel);color:var(--ink);border-radius:18px;padding:clamp(14px,2vw,26px);width:min(1100px,100%);max-height:100%;overflow:auto}
+.zoneIn h2{margin:0 0 6px;font-size:clamp(20px,2.2vw,28px)}
+.zoneStage{position:relative;width:100%;aspect-ratio:16/9;background:#111;border-radius:10px;overflow:hidden;margin:10px 0 14px;touch-action:none;user-select:none}
+.zoneStage img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+.zoneGrid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(16,1fr);grid-template-rows:repeat(9,1fr)}
+.zoneGrid i{border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.38)}
+.zoneGrid i.on{background:rgba(64,200,150,.28);border-color:rgba(120,255,200,.75)}
+.zoneMsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;text-align:center;padding:20px;pointer-events:none}
+.zoneMsg:empty{display:none}
 #ytBox{position:fixed;left:0;bottom:0;width:320px;height:180px;opacity:.01;pointer-events:none;z-index:-1;overflow:hidden}
 .sw{display:flex;align-items:center;gap:8px;font-size:15px;white-space:nowrap}
 .sw input{width:22px;height:22px;accent-color:var(--tile)}
@@ -331,11 +343,14 @@ a{color:var(--tile)}
     <div class="btns"><button class="btn pri" id="cSave"><i data-i="check"></i>Save camera</button><button class="btn" id="cOpen"><i data-i="camera"></i>Open camera</button><button class="btn" id="cReo">Open Reolink app</button></div>
     <div class="msg" id="cMsg"></div>
     <label class="f" style="margin-top:14px">When someone comes to the camera</label>
-    <p class="muted" style="margin:0 0 8px">The clock turns on and shows the camera full screen, then goes back to the clock once nobody has been seen for a while. Tap the picture to keep it open. This uses the camera's own detection, so in the Reolink app also turn on HTTP or HTTPS for the camera (same page as RTSP). Person detection needs a Reolink camera with smart detection; other cameras use motion.</p>
+    <p class="muted" style="margin:0 0 8px">The clock turns on and shows the camera full screen, then goes back to the clock once nobody has been seen for a while. Tap the picture to keep it open. This uses the camera's own detection, so in the Reolink app also turn on HTTP or HTTPS for the camera (same page as RTSP). Person and car detection use the camera's own smart detection; cameras without it use movement instead.</p>
     <div class="g2">
-      <div><label class="f" for="cW">Show the camera full screen</label><select id="cW"><option value="off">Off</option><option value="person">When it sees a person</option><option value="motion">When it sees any movement</option></select></div>
+      <div><label class="f" for="cW">Show the camera full screen</label><select id="cW"><option value="off">Off</option><option value="person">When it sees a person</option><option value="vehicle">When it sees a car</option><option value="both">When it sees a person or a car</option><option value="motion">When it sees any movement</option></select></div>
       <div><label class="f" for="cH">Go back to the clock</label><select id="cH"><option value="10">10 seconds after they leave</option><option value="20">20 seconds after they leave</option><option value="30">30 seconds after they leave</option><option value="60">1 minute after they leave</option></select></div>
     </div>
+    <div id="zoneBox"><label class="f" style="margin-top:12px">Where to look</label>
+    <p class="muted" style="margin:0 0 8px">Choose the part of the picture that counts, for example your driveway and front door, so people and cars passing on the road or sidewalk don't turn the clock on. The camera still decides whether it's a person or a car; the clock only checks where.</p>
+    <div class="actions"><button class="btn" id="zoneEdit"><i data-i="grid"></i>Choose the area</button><span class="muted" id="zoneSum"></span></div></div>
     <div id="cWStat"></div>
   </details></fieldset>
   <fieldset class="sx" id="motSec" hidden><details class="dd"><summary><span class="ddh"><i data-i="eye"></i><span>Motion sensing (experimental)</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted" id="motSub">Wake the screen when someone walks by</span></summary>
@@ -390,13 +405,21 @@ body.adhan .bg::after{opacity:.35}
 </style>
 <div class="play" id="play" role="alertdialog" aria-labelledby="plT"><div class="pop"><div class="ar" id="plA"></div><h2 id="plT"></h2><button id="plStop"><i data-i="stop"></i>Stop</button></div></div>
 <div id="ytBox" aria-hidden="true"></div>
+<div class="zoneEd" id="zoneEd" hidden role="dialog" aria-modal="true" aria-labelledby="zoneT">
+  <div class="zoneIn">
+    <h2 id="zoneT">Where to look</h2>
+    <p class="muted">Tap or drag over the squares to choose the area. Highlighted squares are watched; a person or car seen anywhere else is ignored.</p>
+    <div class="zoneStage" id="zoneStage"><img id="zoneImg" alt="Camera picture"><div class="zoneGrid" id="zoneGrid"></div><div class="zoneMsg" id="zoneMsg">Getting a picture from the camera…</div></div>
+    <div class="actions"><button class="btn" id="zoneAll">Watch everything</button><button class="btn" id="zoneNone">Clear</button><button class="btn" id="zoneSnap">New picture</button><span style="flex:1"></span><button class="btn" id="zoneCancel">Cancel</button><button class="btn pri" id="zoneSave">Save</button></div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status"></div>
 <div class="sleep" id="sleep" aria-hidden="true"></div>
 
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
-const APP_VERSION='1.22',APP_UPDATED='12 December 2026';
+const APP_VERSION='1.24',APP_UPDATED='20 December 2026';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const I={schedule:'M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5M16 2v4M8 2v4M3 10h5M17.5 17.5 16 16.3V14M22 16a6 6 0 1 1-12 0 6 6 0 0 1 12 0z',moon:'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9zM19 2v4M21 4h-4',sliders:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',move:'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3',eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',camera:'M16 10l5.2-3.5a.5.5 0 0 1 .8.4v10.2a.5.5 0 0 1-.8.4L16 14M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z',expand:'M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3',bell:'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',clock:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',music:'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',palette:'M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.5 3.3A1.7 1.7 0 0 1 12 22zM7.5 10.5h.01M12 7.5h.01M16.5 10.5h.01',pin:'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',table:'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18',monitor:'M2 3h20v14H2zM8 21h8M12 17v4',image:'M3 3h18v18H3zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21',play:'M7 4l13 8-13 8z',stop:'M6 6h12v12H6z',trash:'M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2',plus:'M12 5v14M5 12h14',check:'M20 6 9 17l-5-5',chev:'M6 9l6 6 6-6',rewind:'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',pause:'M6 4h4v16H6zM14 4h4v16h-4z',x:'M18 6 6 18M6 6l12 12'};
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
@@ -446,7 +469,7 @@ function showPhoto(bg,url,pos){
 
 const store={get(k,d){try{const v=localStorage.getItem('mihrab.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mihrab.'+k,JSON.stringify(v))}catch(e){}}};
 let devTz='America/Toronto';try{devTz=Intl.DateTimeFormat().resolvedOptions().timeZone||devTz}catch(e){}
-const S=Object.assign({city:'Brampton NW',lat:43.745,lng:-79.8,tz:'America/Toronto',fmt:'12',adj:0,az:{imsak:false,fajr:true,dhuhr:true,maghrib:true},snd:'chime',sleep:30,scr:'off',wxv:'hours',mot:'off',motS:'med',motA:'21:00',motB:'07:00',rot:60,tr:45,aon:'none',aonA:'07:00',aonB:'22:00',wx:'c',navh:true,camW:'off',camH:20,azv:{imsak:100,fajr:100,dhuhr:100,maghrib:100},show:['imsak','fajr','dhuhr','maghrib'],mode:'auto',theme:'month',bgm:'scene',
+const S=Object.assign({city:'Brampton NW',lat:43.745,lng:-79.8,tz:'America/Toronto',fmt:'12',adj:0,az:{imsak:false,fajr:true,dhuhr:true,maghrib:true},snd:'chime',sleep:30,scr:'off',wxv:'hours',mot:'off',motS:'med',motA:'21:00',motB:'07:00',rot:60,tr:45,aon:'none',aonA:'07:00',aonB:'22:00',wx:'c',navh:true,camW:'off',camH:20,camZ:'',azv:{imsak:100,fajr:100,dhuhr:100,maghrib:100},show:['imsak','fajr','dhuhr','maghrib'],mode:'auto',theme:'month',bgm:'scene',
   sched:[{id:'ahd',name:'Duʿāʾ ʿAhd',rec:'',mode:'fajr',off:10,time:'06:30',days:[0,1,2,3,4,5,6],on:true}]},store.get('settings2',{}));
 if(!S.v3){S.bgm='cal';S.v3=1}
 S.azv=Object.assign({imsak:100,fajr:100,dhuhr:100,maghrib:100},S.azv||{});S.sched.forEach(s=>{if(s.vol==null)s.vol=100});
@@ -657,7 +680,7 @@ $('#test').onclick=()=>{unlock();playAdhan('test')};$('#stopT').onclick=()=>{sto
 /* ---- screen sleep ---- */
 const sleepEl=$('#sleep');let idleT=0,wl=null;
 let editing=false;
-const busy=()=>editing||$('#play').classList.contains('open')||!dua.paused||ytOn;
+const busy=()=>editing||$('#play').classList.contains('open')||!dua.paused||ytOn||!$('#zoneEd').hidden;
 function winAt(day,A,B){if(!day||!day.fajr)return null;const L=loc(),[y,m,d]=ymd(new Date(day.fajr.getTime()),L.tz),mins=t=>{const[a,b]=String(t).split(':').map(Number);return a*60+(b||0)};
   let a=mins(A),b=mins(B);if(b<=a)b+=1440;return[zoned(y,m,d,a,L.tz),zoned(y,m,d,b,L.tz)]}
 function pushMotion(){const A=window.MihrabApp;if(!A||!A.setMotion||!T||!TT)return;const mo=S.mot||'off',D=864e5;let win=[];
@@ -677,8 +700,10 @@ function inAlwaysOn(now){
   if(S.aon==='custom'&&T&&T.fajr){const y=aonWindow({fajr:new Date(T.fajr.getTime()-864e5)});if(y&&t>=y[0].getTime()&&t<y[1].getTime())return true}
   return false;
 }
-function armSleep(){clearTimeout(idleT);if(S.sleep>0)idleT=setTimeout(()=>{if(busy()||inAlwaysOn(new Date()))return armSleep();sleepEl.classList.add('on')},S.sleep*1000)}
-function wake(){sleepEl.classList.remove('on');armSleep()}
+function armSleep(){clearTimeout(idleT);if(S.sleep>0)idleT=setTimeout(()=>{if(busy()||inAlwaysOn(new Date()))return armSleep();sleepEl.classList.add('on');const A=window.MihrabApp;if(A&&A.backdrop)try{A.backdrop(false)}catch(e){}},S.sleep*1000)}
+function wake(){const was=sleepEl.classList.contains('on');sleepEl.classList.remove('on');armSleep();if(was)setTimeout(sendBackdrop,1500)}
+function sendBackdrop(){const A=window.MihrabApp;if(!A||!A.backdrop)return;const ok=!sleepEl.classList.contains('on')&&!document.querySelector('.sheet.open')&&!document.body.classList.contains('adhan')&&!editing;if(ok)try{A.backdrop(true)}catch(e){}}
+setInterval(sendBackdrop,60000);
 /* in the Android app the app itself manages the screen; a browser wake lock would stop it ever switching off */
 async function keepAwake(){if(window.MihrabApp){dropAwake();return}try{if(!wl||wl.released)wl=await navigator.wakeLock.request('screen')}catch(e){}}
 function dropAwake(){try{if(wl&&!wl.released)wl.release()}catch(e){}wl=null}
@@ -735,7 +760,7 @@ function tick(){
 /* ---- panels ---- */
 let lastFocus=null;
 const openP=id=>{lastFocus=document.activeElement;$('#'+id).classList.add('open');$('#'+id+' .x').focus()};
-const closeP=()=>{$$('.sheet.open').forEach(s=>s.classList.remove('open'));lastFocus&&lastFocus.focus()};
+const closeP=()=>{$$('.sheet.open').forEach(s=>s.classList.remove('open'));if(lastFocus&&!(S.navh&&lastFocus.closest&&lastFocus.closest('#nav')))lastFocus.focus();else if(lastFocus&&lastFocus.blur)lastFocus.blur();if(document.body.classList.contains('navon'))armNav()};
 $$('[data-open]').forEach(b=>b.onclick=()=>openP(b.dataset.open));
 $$('[data-close]').forEach(b=>b.onclick=closeP);
 $$('.sheet').forEach(s=>s.addEventListener('click',e=>{if(e.target===s)closeP()}));
@@ -747,7 +772,7 @@ $('#fs').onclick=async()=>{unlock();try{if(document.fullscreenElement)await docu
 let navT=0;
 function applyNav(){document.body.classList.toggle('navh',!!S.navh);if(!S.navh)document.body.classList.remove('navon')}
 function showNav(){if(!S.navh)return;document.body.classList.add('navon');armNav()}
-function armNav(){clearTimeout(navT);navT=setTimeout(()=>{if(document.querySelector('.sheet.open')||document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#nav'))return armNav();document.body.classList.remove('navon')},8000)}
+function armNav(){clearTimeout(navT);navT=setTimeout(()=>{if(document.querySelector('.sheet.open'))return armNav();const a=document.activeElement;if(a&&a.closest&&a.closest('#nav'))a.blur();document.body.classList.remove('navon')},6000)}
 $('#navZone').addEventListener('pointerdown',e=>{e.preventDefault();showNav()});
 $('#nav').addEventListener('pointerdown',armNav);
 /* a tap on empty background (not on a widget) shows them too */
@@ -863,7 +888,7 @@ function fillS(){
   const L=loc(),[y,mo]=ymd(new Date(),L.tz);$('#ttYear').value=mo===12?y+1:y;
   $$('[data-az]').forEach(c=>c.checked=!!S.az[c.dataset.az]);
   $$('[data-azv]').forEach(c=>{c.value=S.azv[c.dataset.azv];c.parentNode.querySelector('output').textContent=c.value+'%'});
-  $('#sNav').value=S.navh?'1':'0';$('#cW').value=S.camW||'off';$('#cH').value=String(S.camH||20);
+  $('#sNav').value=S.navh?'1':'0';$('#cW').value=S.camW||'off';$('#cH').value=String(S.camH||20);zoneSum();
   $$('[data-show]').forEach(c=>c.checked=S.show.includes(c.dataset.show));
 }
 function applyS(){
@@ -874,7 +899,7 @@ function applyS(){
   $$('[data-az]').forEach(x=>S.az[x.dataset.az]=x.checked);
   $$('[data-azv]').forEach(x=>S.azv[x.dataset.azv]=+x.value);
   S.navh=$('#sNav').value==='1';applyNav();
-  const w0=S.camW+':'+S.camH;S.camW=$('#cW').value;S.camH=+$('#cH').value;if(w0!==S.camW+':'+S.camH)pushWatch();
+  const w0=S.camW+':'+S.camH;S.camW=$('#cW').value;S.camH=+$('#cH').value;if(w0!==S.camW+':'+S.camH)pushWatch();zoneSum();
   const sh=[...$$('[data-show]')].filter(x=>x.checked).map(x=>x.dataset.show);if(sh.length)S.show=sh;else $$('[data-show]').forEach(c=>c.checked=S.show.includes(c.dataset.show));
   save();recompute(new Date());tick();
 }
@@ -964,9 +989,27 @@ function renderAlarmStatus(){
 $('#alStat').addEventListener('click',e=>{const b=e.target.closest('[data-fix]');if(b&&window.MihrabApp)MihrabApp.openSetting(b.dataset.fix)});
 $('#motStat').addEventListener('click',e=>{const b=e.target.closest('[data-fix]');if(b&&window.MihrabApp)MihrabApp.openSetting(b.dataset.fix)});
 /* ---- camera full screen when someone comes (Android app) ---- */
-function pushWatch(){const A=window.MihrabApp;if(!A||!A.setWatch)return;try{A.setWatch(JSON.stringify({mode:S.camW||'off',hold:+S.camH||20}))}catch(e){}setTimeout(renderWatch,2500)}
+function pushWatch(){const A=window.MihrabApp;if(!A||!A.setWatch)return;try{A.setWatch(JSON.stringify({mode:S.camW||'off',hold:+S.camH||20,zone:S.camZ||''}))}catch(e){}setTimeout(renderWatch,2500);zoneSum()}
+/* ---- detection area: 16 x 9 squares over the camera picture ---- */
+const ZN=16*9;let zDraft='',zPaint=null;
+function zoneSum(){const z=S.camZ||'',n=(z.match(/1/g)||[]).length;$('#zoneSum').textContent=!z||n===0||n===ZN?'Watching the whole picture':`Watching ${n} of ${ZN} squares`;$('#zoneBox').hidden=(S.camW||'off')==='off'}
+function zoneDraw(){$('#zoneGrid').innerHTML=[...zDraft].map((c,i)=>`<i data-z="${i}" class="${c==='1'?'on':''}"></i>`).join('')}
+function zoneSet(i,v){if(i<0||zDraft[i]===v)return;zDraft=zDraft.slice(0,i)+v+zDraft.slice(i+1);const el=$('#zoneGrid').children[i];if(el)el.classList.toggle('on',v==='1')}
+function zoneAt(e){const r=$('#zoneStage').getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*16),y=Math.floor((e.clientY-r.top)/r.height*9);return x<0||y<0||x>15||y>8?-1:y*16+x}
+function zoneSnap(){const A=window.MihrabApp;$('#zoneMsg').textContent='Getting a picture from the camera…';if(A&&A.camSnap)A.camSnap();else $('#zoneMsg').textContent='The camera picture is only available in the tablet app.'}
+window.mihrabSnap=d=>{if(d){$('#zoneImg').src=d;$('#zoneMsg').textContent=''}else $('#zoneMsg').textContent='Couldn\'t get a picture from the camera. Check that HTTP or HTTPS is turned on for the camera, then tap New picture.'};
+$('#zoneEdit').onclick=()=>{const z=S.camZ||'';zDraft=z.length===ZN?z:'1'.repeat(ZN);zoneDraw();$('#zoneEd').hidden=false;zoneSnap()};
+$('#zoneStage').addEventListener('pointerdown',e=>{const i=zoneAt(e);if(i<0)return;e.preventDefault();$('#zoneStage').setPointerCapture(e.pointerId);zPaint=zDraft[i]==='1'?'0':'1';zoneSet(i,zPaint)});
+$('#zoneStage').addEventListener('pointermove',e=>{if(zPaint)zoneSet(zoneAt(e),zPaint)});
+['pointerup','pointercancel'].forEach(t=>$('#zoneStage').addEventListener(t,()=>{zPaint=null}));
+$('#zoneAll').onclick=()=>{zDraft='1'.repeat(ZN);zoneDraw()};
+$('#zoneNone').onclick=()=>{zDraft='0'.repeat(ZN);zoneDraw()};
+$('#zoneSnap').onclick=zoneSnap;
+$('#zoneCancel').onclick=()=>{$('#zoneEd').hidden=true};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#zoneEd').hidden)$('#zoneEd').hidden=true});
+$('#zoneSave').onclick=()=>{const n=(zDraft.match(/1/g)||[]).length;if(n===0){$('#zoneMsg').textContent='Choose at least one square, or tap Watch everything.';return}S.camZ=n===ZN?'':zDraft;save();pushWatch();$('#zoneEd').hidden=true;toast(n===ZN?'Watching the whole picture.':'Detection area saved.')};
 function renderWatch(){const A=window.MihrabApp;if(!A||!A.watchStatus)return;let w={};try{w=JSON.parse(A.watchStatus())}catch(e){}
-  const on=(S.camW||'off')!=='off',m={ok:w.motion?'Watching the camera for movement.':'Watching the camera for people.',nosupport:'This camera has no person detection, so it is watching for movement instead.',unreachable:'Can\'t reach the camera. Check the address, and that HTTP or HTTPS is turned on for the camera in the Reolink app.',login:'The camera didn\'t accept the username or password.',off:$('#cIp').value?'Starting…':'Save the camera\'s address first.'};
+  const on=(S.camW||'off')!=='off',m={ok:w.motion?'Watching the camera for movement.':({person:'Watching the camera for people.',vehicle:'Watching the camera for cars.',both:'Watching the camera for people and cars.'}[S.camW]||'Watching the camera.'),partial:'This camera can only detect some of what you chose; it is watching for what it can.',nosupport:'This camera has no smart detection, so it is watching for movement instead.',unreachable:'Can\'t reach the camera. Check the address, and that HTTP or HTTPS is turned on for the camera in the Reolink app.',login:'The camera didn\'t accept the username or password.',off:$('#cIp').value?'Starting…':'Save the camera\'s address first.'};
   $('#cWStat').innerHTML=on?`<div class="alrow${w.state==='ok'?'':' warn'}"><span>${esc(m[w.state]||'Starting…')}</span></div>`:''}
 /* ---- inside the Android app ---- */
 const APP=window.MihrabApp||null;

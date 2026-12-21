@@ -1386,8 +1386,6 @@ jobs:
                       });
                   }
 
-                  /** Where the clock page's camera widget is, in screen pixels; vis=false hides the video. */
-                  @JavascriptInterface
                   /** How the clock looks behind the full-screen camera: blur 0-3, dark 0-90 (percent). */
                   @JavascriptInterface
                   public void camLook(int blur, int dark) {
@@ -1403,6 +1401,7 @@ jobs:
                       runOnUiThread(() -> { asleep = !awake; if (awake) captureBackdrop(); });
                   }
 
+                  /** Where the clock page's camera widget is, in screen pixels; vis=false hides the video. */
                   @JavascriptInterface
                   public void camBox(int x, int y, int w, int h, int r, boolean vis) {
                       runOnUiThread(() -> layoutCam(x, y, w, h, r, vis));

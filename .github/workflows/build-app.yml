@@ -276,6 +276,13 @@ jobs:
 
               /** cam=true also opens the camera full screen once the clock is in front. */
               static PendingIntent openPI(Context c, boolean cam) {
+                  if (cam) {
+                      // straight to the full-screen camera: one step less, so the picture is up sooner
+                      Intent ci = new Intent(c, CameraActivity.class);
+                      ci.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                      ci.putExtra("auto", true);
+                      return PendingIntent.getActivity(c, 4, ci, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                  }
                   Intent i = new Intent(c, MainActivity.class);
                   i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                   i.putExtra("wake", true);
@@ -371,6 +378,175 @@ jobs:
               }
           }
           MIHRAB_EOF
+          mkdir -p "$(dirname 'app/src/main/java/com/krj786/mihrabclock/CamHub.java')"
+          cat > 'app/src/main/java/com/krj786/mihrabclock/CamHub.java' <<'MIHRAB_EOF'
+          package com.krj786.mihrabclock;
+
+          import android.content.Context;
+          import android.graphics.Bitmap;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.os.SystemClock;
+
+          import androidx.annotation.OptIn;
+          import androidx.media3.common.MediaItem;
+          import androidx.media3.common.PlaybackException;
+          import androidx.media3.common.Player;
+          import androidx.media3.common.util.UnstableApi;
+          import androidx.media3.exoplayer.ExoPlayer;
+          import androidx.media3.exoplayer.rtsp.RtspMediaSource;
+          import androidx.media3.ui.PlayerView;
+
+          import java.util.HashSet;
+          import java.util.Set;
+
+          /** One live camera stream shared by the clock's camera widget and the full-screen camera.
+           *  It stays connected in the background (while camera watching is on, or while the camera
+           *  is on screen), so the picture appears straight away instead of "Connecting…" each time. */
+          @OptIn(markerClass = UnstableApi.class)
+          final class CamHub {
+              interface Listener { void onState(boolean ready, String message); }
+
+              private static final Handler main = new Handler(Looper.getMainLooper());
+              private static Context app;
+              private static ExoPlayer player;
+              private static String url;
+              private static PlayerView target;
+              private static final Set<String> wants = new HashSet<>();
+              private static final Set<Listener> listeners = new HashSet<>();
+              private static boolean ready = false;
+              private static String message = "";
+              private static long notReadySince = 0;
+
+              /** A blurred picture of the clock, used behind the full-screen camera. */
+              static volatile Bitmap backdrop;
+
+              private CamHub() { }
+
+              static boolean isReady() { return ready; }
+              static String message() { return message; }
+
+              /** Say whether something (the widget, the full-screen view, camera watching) needs the stream. */
+              static void want(Context c, String who, boolean on) {
+                  main.post(() -> {
+                      app = c.getApplicationContext();
+                      if (on) wants.add(who); else wants.remove(who);
+                      main.removeCallbacks(stopLater);
+                      if (!wants.isEmpty()) start();
+                      else main.postDelayed(stopLater, 60 * 1000);   // keep it a minute in case it's needed again
+                  });
+              }
+
+              /** The camera address or password changed: reconnect. */
+              static void restart(Context c) {
+                  main.post(() -> {
+                      app = c.getApplicationContext();
+                      release();
+                      if (!wants.isEmpty()) start();
+                  });
+              }
+
+              private static final Runnable stopLater = CamHub::release;
+
+              private static final Runnable retry = CamHub::start;
+
+              /** Every 10 s: if the stream has been stuck for 20 s, reconnect. */
+              private static final Runnable watchdog = new Runnable() {
+                  @Override
+                  public void run() {
+                      if (player == null) return;
+                      if (!ready && notReadySince > 0 && SystemClock.elapsedRealtime() - notReadySince > 20000) {
+                          release();
+                          start();
+                          return;
+                      }
+                      main.postDelayed(this, 10000);
+                  }
+              };
+
+              private static void setState(boolean r, String m) {
+                  ready = r;
+                  message = m;
+                  notReadySince = r ? 0 : (notReadySince == 0 ? SystemClock.elapsedRealtime() : notReadySince);
+                  for (Listener l : listeners.toArray(new Listener[0])) l.onState(r, m);
+              }
+
+              private static void start() {
+                  main.removeCallbacks(retry);
+                  if (app == null || wants.isEmpty()) return;
+                  String u = CameraActivity.rtspUrl(app, false);
+                  if (u == null) { release(); setState(false, "No camera set up"); return; }
+                  if (player != null && u.equals(url)) return;
+                  release();
+                  url = u;
+                  setState(false, "Connecting to the camera…");
+                  player = new ExoPlayer.Builder(app).build();
+                  player.setVolume(0f);
+                  player.addListener(new Player.Listener() {
+                      @Override
+                      public void onPlaybackStateChanged(int state) {
+                          if (state == Player.STATE_READY) setState(true, "");
+                          else if (state == Player.STATE_BUFFERING) setState(false, "Connecting to the camera…");
+                          else if (state == Player.STATE_ENDED) { release(); main.postDelayed(retry, 2000); }
+                      }
+
+                      @Override
+                      public void onPlayerError(PlaybackException error) {
+                          setState(false, "Can't reach the camera. Trying again…");
+                          release();
+                          main.postDelayed(retry, 3000);
+                      }
+                  });
+                  player.setMediaSource(new RtspMediaSource.Factory()
+                          .setForceUseRtpTcp(true)
+                          .setTimeoutMs(8000)
+                          .createMediaSource(MediaItem.fromUri(u)));
+                  player.prepare();
+                  player.setPlayWhenReady(true);
+                  if (target != null) target.setPlayer(player);
+                  main.removeCallbacks(watchdog);
+                  main.postDelayed(watchdog, 10000);
+              }
+
+              private static void release() {
+                  main.removeCallbacks(watchdog);
+                  if (player != null) {
+                      if (target != null) target.setPlayer(null);
+                      player.release();
+                      player = null;
+                  }
+                  url = null;
+                  ready = false;
+              }
+
+              /** Show the stream in this view (it moves from wherever it was shown before). */
+              static void attach(PlayerView v, Listener l) {
+                  main.post(() -> {
+                      if (l != null) listeners.add(l);
+                      if (target != v) {
+                          if (player != null) PlayerView.switchTargetView(player, target, v);
+                          else if (target != null) target.setPlayer(null);
+                          target = v;
+                      }
+                      if (l != null) l.onState(ready, player == null ? "Connecting to the camera…" : message);
+                  });
+              }
+
+              static void detach(PlayerView v, Listener l) {
+                  main.post(() -> {
+                      if (l != null) listeners.remove(l);
+                      if (target == v) {
+                          v.setPlayer(null);
+                          target = null;
+                      }
+                  });
+              }
+
+              static void setVolume(float v) {
+                  main.post(() -> { if (player != null) player.setVolume(v); });
+              }
+          }
+          MIHRAB_EOF
           mkdir -p "$(dirname 'app/src/main/java/com/krj786/mihrabclock/CameraActivity.java')"
           cat > 'app/src/main/java/com/krj786/mihrabclock/CameraActivity.java' <<'MIHRAB_EOF'
           package com.krj786.mihrabclock;
@@ -400,12 +576,7 @@ jobs:
           import android.widget.TextView;
 
           import androidx.annotation.OptIn;
-          import androidx.media3.common.MediaItem;
-          import androidx.media3.common.PlaybackException;
-          import androidx.media3.common.Player;
           import androidx.media3.common.util.UnstableApi;
-          import androidx.media3.exoplayer.ExoPlayer;
-          import androidx.media3.exoplayer.rtsp.RtspMediaSource;
           import androidx.media3.ui.PlayerView;
 
           /** Full-screen live view of the Reolink camera over RTSP (home Wi-Fi only).
@@ -413,12 +584,10 @@ jobs:
           @OptIn(markerClass = UnstableApi.class)
           public class CameraActivity extends Activity {
               private static final long AUTO_CLOSE_MS = 5 * 60 * 1000;   // back to the clock after 5 idle minutes
-              private static final long RETRY_MS = 10 * 1000;
               private static final float MAX_ZOOM = 6f;
 
               private final Handler handler = new Handler(Looper.getMainLooper());
               private final Runnable autoClose = this::finish;
-              private final Runnable retry = this::start;
               /** Opened because the camera saw someone: close again once they've gone. */
               static volatile boolean showing = false;
               private boolean auto = false;
@@ -435,8 +604,18 @@ jobs:
               private TextView status;
               private TextView hint;
               private ImageButton soundBtn;
-              private ExoPlayer player;
               private boolean muted = true;
+              private final CamHub.Listener camState = (ready, msg) -> {
+                  if (status == null) return;
+                  status.setText(ready ? "" : msg);
+                  if (ready && hint.getTag() == null) {
+                      hint.setTag(1);
+                      hint.setVisibility(View.VISIBLE);
+                      hint.animate().cancel();
+                      hint.setAlpha(1f);
+                      hint.animate().alpha(0f).setStartDelay(3500).setDuration(800).start();
+                  }
+              };
 
               private float zoom = 1f, tx = 0f, ty = 0f;
               private ScaleGestureDetector scaler;
@@ -483,20 +662,35 @@ jobs:
                   if (auto && Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
 
                   FrameLayout root = new FrameLayout(this);
-                  root.setBackgroundColor(Color.BLACK);
+                  // behind the picture: a blurred, darkened copy of the clock (black if there isn't one yet)
+                  if (CamHub.backdrop != null) {
+                      ImageView back = new ImageView(this);
+                      back.setImageBitmap(CamHub.backdrop);
+                      back.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                      root.addView(back, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                      View shade = new View(this);
+                      shade.setBackgroundColor(0x66000000);
+                      root.addView(shade, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                  } else {
+                      root.setBackgroundColor(Color.BLACK);
+                  }
 
                   view = (PlayerView) getLayoutInflater().inflate(R.layout.camera_player, root, false);
+                  view.setShutterBackgroundColor(Color.TRANSPARENT);
+                  view.setBackgroundColor(Color.TRANSPARENT);
                   root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
                   status = new TextView(this);
                   status.setTextColor(Color.WHITE);
                   status.setTextSize(20);
+                  status.setShadowLayer(8, 0, 0, Color.BLACK);
                   status.setGravity(Gravity.CENTER);
                   status.setPadding(dp(40), 0, dp(40), 0);
                   root.addView(status, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
                   hint = new TextView(this);
                   hint.setText("Pinch to zoom · double-tap to zoom in or out");
+                  hint.setVisibility(View.GONE);
                   hint.setTextColor(Color.WHITE);
                   hint.setTextSize(16);
                   hint.setPadding(dp(18), dp(10), dp(18), dp(10));
@@ -575,10 +769,6 @@ jobs:
                   view.setTranslationY(ty);
               }
 
-              private String url() {
-                  return rtspUrl(this, false);
-              }
-
               /** rtsp://user:pass@ip:554/h264Preview_01_main|sub, or null if no camera is set up */
               static String rtspUrl(android.content.Context c, boolean forceSub) {
                   SharedPreferences p = MainActivity.prefs(c);
@@ -593,60 +783,26 @@ jobs:
               }
 
               private void start() {
-                  handler.removeCallbacks(retry);
-                  release();
-                  String u = url();
-                  if (u == null) {
+                  if (rtspUrl(this, false) == null) {
                       status.setText("No camera set up yet.\n\nOn the clock, open Settings → Camera and enter the camera's address and password.");
-                      hint.setVisibility(View.GONE);
                       return;
                   }
-                  status.setText("Connecting to the camera…");
-                  player = new ExoPlayer.Builder(this).build();
-                  player.setVolume(muted ? 0f : 1f);
-                  player.addListener(new Player.Listener() {
-                      @Override
-                      public void onPlaybackStateChanged(int state) {
-                          if (state == Player.STATE_READY) {
-                              status.setText("");
-                              hint.setVisibility(View.VISIBLE);
-                              hint.animate().cancel();
-                              hint.setAlpha(1f);
-                              hint.animate().alpha(0f).setStartDelay(3500).setDuration(800).start();
-                          } else if (state == Player.STATE_BUFFERING) {
-                              status.setText("Connecting to the camera…");
-                          }
-                      }
-
-                      @Override
-                      public void onPlayerError(PlaybackException error) {
-                          status.setText("Couldn't reach the camera. Trying again…\n\nCheck that RTSP is turned on for the camera, the address and password are right, and this tablet is on the home Wi‑Fi.");
-                          handler.postDelayed(retry, RETRY_MS);
-                      }
-                  });
-                  RtspMediaSource source = new RtspMediaSource.Factory()
-                          .setForceUseRtpTcp(true)
-                          .setTimeoutMs(8000)
-                          .createMediaSource(MediaItem.fromUri(u));
-                  player.setMediaSource(source);
-                  player.prepare();
-                  player.setPlayWhenReady(true);
-                  view.setPlayer(player);
+                  CamHub.want(this, "full", true);
+                  CamHub.attach(view, camState);
+                  CamHub.setVolume(muted ? 0f : 1f);
               }
 
               private void toggleSound() {
                   muted = !muted;
                   soundBtn.setImageDrawable(getDrawable(muted ? R.drawable.ic_sound_off : R.drawable.ic_sound_on));
                   soundBtn.setContentDescription(muted ? "Sound off" : "Sound on");
-                  if (player != null) player.setVolume(muted ? 0f : 1f);
+                  CamHub.setVolume(muted ? 0f : 1f);
               }
 
               private void release() {
-                  if (player != null) {
-                      view.setPlayer(null);
-                      player.release();
-                      player = null;
-                  }
+                  CamHub.setVolume(0f);
+                  CamHub.detach(view, camState);
+                  CamHub.want(this, "full", false);
               }
 
               @Override
@@ -713,6 +869,8 @@ jobs:
           import android.os.Build;
           import android.provider.Settings;
           import android.graphics.Color;
+          import android.graphics.Canvas;
+          import android.graphics.Bitmap;
           import android.view.Gravity;
           import android.view.ViewGroup;
           import android.widget.FrameLayout;
@@ -744,8 +902,6 @@ jobs:
           import androidx.media3.common.PlaybackException;
           import androidx.media3.common.Player;
           import androidx.media3.common.util.UnstableApi;
-          import androidx.media3.exoplayer.ExoPlayer;
-          import androidx.media3.exoplayer.rtsp.RtspMediaSource;
           import androidx.media3.ui.PlayerView;
 
           /** The clock itself is the web app on GitHub Pages; this activity shows it full screen
@@ -765,14 +921,13 @@ jobs:
               private boolean pendingWake = false;
               /** True while the clock is on screen (used to open the camera directly when someone arrives). */
               static volatile boolean inFront = false;
+              private boolean asleep = false;
 
               /* live camera widget: a video view laid over the clock page where its camera box is */
               private FrameLayout camBox;
               private PlayerView camView;
               private TextView camNote;
-              private ExoPlayer camPlayer;
               private boolean camVis = false, resumed = false;
-              private final Runnable camRetry = this::startCam;
               private final StringBuilder problems = new StringBuilder();
               /** If the clock hasn't reported in after 20 s, show what went wrong instead of a black screen. */
               private final Runnable checkReady = () -> {
@@ -836,7 +991,7 @@ jobs:
                   camNote.setGravity(Gravity.CENTER);
                   camBox.addView(camNote, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                   View tap = new View(this);
-                  tap.setOnClickListener(v -> startActivity(new Intent(this, CameraActivity.class)));
+                  tap.setOnClickListener(v -> { captureBackdrop(); startActivity(new Intent(this, CameraActivity.class)); });
                   camBox.addView(tap, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                   root.addView(camBox, new FrameLayout.LayoutParams(1, 1));
                   setContentView(root);
@@ -924,6 +1079,7 @@ jobs:
               /** The camera saw someone: show it full screen; it closes itself when they've gone. */
               private void openVisitorCam() {
                   if (CameraActivity.showing) return;
+                  if (!asleep) captureBackdrop();
                   Intent i = new Intent(this, CameraActivity.class);
                   i.putExtra("auto", true);
                   try { startActivity(i); } catch (Exception ignored) { }
@@ -974,40 +1130,61 @@ jobs:
                   if (resumed) startCam();
               }
 
-              private void startCam() {
-                  handler.removeCallbacks(camRetry);
-                  if (!camVis || camPlayer != null) return;
-                  String u = CameraActivity.rtspUrl(this, true);
-                  if (u == null) { camNote.setText("No camera set up"); return; }
-                  camNote.setText("Connecting…");
-                  camPlayer = new ExoPlayer.Builder(this).build();
-                  camPlayer.setVolume(0f);
-                  camPlayer.addListener(new Player.Listener() {
-                      @Override
-                      public void onPlaybackStateChanged(int state) {
-                          if (state == Player.STATE_READY) camNote.setText("");
-                      }
+              private final CamHub.Listener widgetState = (ready, msg) -> { if (camNote != null) camNote.setText(ready ? "" : msg); };
 
-                      @Override
-                      public void onPlayerError(PlaybackException error) {
-                          camNote.setText("Camera not reachable");
-                          releaseCam();
-                          handler.postDelayed(camRetry, 15000);
-                      }
-                  });
-                  camPlayer.setMediaSource(new RtspMediaSource.Factory().setForceUseRtpTcp(true).setTimeoutMs(8000).createMediaSource(MediaItem.fromUri(u)));
-                  camPlayer.prepare();
-                  camPlayer.setPlayWhenReady(true);
-                  camView.setPlayer(camPlayer);
+              private void startCam() {
+                  if (!camVis) return;
+                  if (CameraActivity.rtspUrl(this, false) == null) { camNote.setText("No camera set up"); return; }
+                  CamHub.want(this, "widget", true);
+                  CamHub.attach(camView, widgetState);
               }
 
               private void releaseCam() {
-                  handler.removeCallbacks(camRetry);
-                  if (camPlayer != null) {
-                      camView.setPlayer(null);
-                      camPlayer.release();
-                      camPlayer = null;
+                  CamHub.detach(camView, widgetState);
+                  CamHub.want(this, "widget", false);
+              }
+
+              /** Keep a blurred, small copy of the clock to show behind the full-screen camera. */
+              private void captureBackdrop() {
+                  try {
+                      int w = web.getWidth(), h = web.getHeight();
+                      if (w < 10 || h < 10) return;
+                      float k = 1f / 10f;
+                      int bw = Math.max(8, Math.round(w * k)), bh = Math.max(8, Math.round(h * k));
+                      Bitmap b = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
+                      Canvas cv = new Canvas(b);
+                      cv.scale(k, k);
+                      web.draw(cv);
+                      boxBlur(b, 3);
+                      boxBlur(b, 3);
+                      boxBlur(b, 3);
+                      CamHub.backdrop = Bitmap.createScaledBitmap(b, bw * 2, bh * 2, true);
+                      b.recycle();
+                  } catch (Throwable ignored) { }
+              }
+
+              /** Simple box blur on a small bitmap (radius in pixels). */
+              private static void boxBlur(Bitmap b, int r) {
+                  int w = b.getWidth(), h = b.getHeight();
+                  int[] px = new int[w * h], out = new int[w * h];
+                  b.getPixels(px, 0, w, 0, 0, w, h);
+                  for (int pass = 0; pass < 2; pass++) {
+                      boolean horiz = pass == 0;
+                      int[] src = pass == 0 ? px : out, dst = pass == 0 ? out : px;
+                      for (int y = 0; y < h; y++) {
+                          for (int x = 0; x < w; x++) {
+                              int rs = 0, gs = 0, bs = 0, n = 0;
+                              for (int d = -r; d <= r; d++) {
+                                  int xx = horiz ? x + d : x, yy = horiz ? y : y + d;
+                                  if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+                                  int c = src[yy * w + xx];
+                                  rs += (c >> 16) & 255; gs += (c >> 8) & 255; bs += c & 255; n++;
+                              }
+                              dst[y * w + x] = 0xFF000000 | ((rs / n) << 16) | ((gs / n) << 8) | (bs / n);
+                          }
+                      }
                   }
+                  b.setPixels(px, 0, w, 0, 0, w, h);
               }
 
               /** Screen turned back on (power button) or returning from the camera: wake the clock. */
@@ -1209,6 +1386,13 @@ jobs:
 
                   /** Where the clock page's camera widget is, in screen pixels; vis=false hides the video. */
                   @JavascriptInterface
+                  /** The clock is awake and showing normally: refresh the picture used behind the full-screen camera. */
+                  @JavascriptInterface
+                  public void backdrop(boolean awake) {
+                      runOnUiThread(() -> { asleep = !awake; if (awake) captureBackdrop(); });
+                  }
+
+                  @JavascriptInterface
                   public void camBox(int x, int y, int w, int h, int r, boolean vis) {
                       runOnUiThread(() -> layoutCam(x, y, w, h, r, vis));
                   }
@@ -1267,7 +1451,7 @@ jobs:
 
                   @JavascriptInterface
                   public void openCamera() {
-                      runOnUiThread(() -> startActivity(new Intent(MainActivity.this, CameraActivity.class)));
+                      runOnUiThread(() -> { captureBackdrop(); startActivity(new Intent(MainActivity.this, CameraActivity.class)); });
                   }
 
                   @JavascriptInterface
@@ -1306,6 +1490,7 @@ jobs:
                           if (o.optBoolean("clearPass", false)) e.remove("pass");
                           e.apply();
                           runOnUiThread(() -> WatchService.configure(MainActivity.this, WatchService.prefs(MainActivity.this).getString("cfg", "{}")));
+                          CamHub.restart(MainActivity.this);
                       } catch (Exception ignored) { }
                   }
 
@@ -1313,6 +1498,20 @@ jobs:
                   @JavascriptInterface
                   public void setWatch(String json) {
                       runOnUiThread(() -> WatchService.configure(MainActivity.this, json));
+                  }
+
+                  /** A still picture from the camera for choosing the detection area. Answers with mihrabSnap(dataUrl or ""). */
+                  @JavascriptInterface
+                  public void camSnap() {
+                      new Thread(() -> {
+                          String data = "";
+                          try {
+                              byte[] jpg = WatchService.snapshot(MainActivity.this);
+                              if (jpg != null) data = "data:image/jpeg;base64," + Base64.encodeToString(jpg, Base64.NO_WRAP);
+                          } catch (Exception ignored) { }
+                          final String d = data;
+                          runOnUiThread(() -> web.evaluateJavascript("window.mihrabSnap&&mihrabSnap(" + JSONObject.quote(d) + ")", null));
+                      }).start();
                   }
 
                   @JavascriptInterface
@@ -1748,6 +1947,10 @@ jobs:
           import android.os.IBinder;
           import android.os.Looper;
           import android.os.PowerManager;
+          import android.os.SystemClock;
+          import android.graphics.Bitmap;
+          import android.graphics.BitmapFactory;
+          import android.net.wifi.WifiManager;
 
           import org.json.JSONArray;
           import org.json.JSONObject;
@@ -1787,10 +1990,19 @@ jobs:
               private Handler bg;
               private final Handler main = new Handler(Looper.getMainLooper());
               private boolean seenBefore = false;
-              private String token = null;
-              private long tokenUntil = 0;
-              private String scheme = null;   // "http" or "https", whichever the camera answers on
+              private static String token = null;
+              private static long tokenUntil = 0;
+              private static String scheme = null;   // "http" or "https", whichever the camera answers on
               private int fails = 0;
+              private PowerManager.WakeLock cpu;
+              private WifiManager.WifiLock wifi;
+
+              /** Detection area: 16 x 9 cells over the picture, "1" = watch this cell. Empty = whole picture. */
+              static final int ZW = 16, ZH = 9;
+              static volatile String zone = "";
+              private int[] ref = null, prev = null;          // reference picture of the area with nobody there
+              private long bgAt = 0, lastGrab = 0, lastMove = 0;
+              private boolean inZone = false;
 
               static SharedPreferences prefs(Context c) {
                   return c.getSharedPreferences("watch", Context.MODE_PRIVATE);
@@ -1803,6 +2015,7 @@ jobs:
                       JSONObject o = new JSONObject(json);
                       mode = o.optString("mode", "off");
                       holdMs = Math.max(5, o.optInt("hold", 20)) * 1000L;
+                      zone = cleanZone(o.optString("zone", ""));
                   } catch (Exception ignored) { }
                   prefs(c).edit().putString("cfg", json).apply();
                   Intent i = new Intent(c, WatchService.class);
@@ -1826,7 +2039,9 @@ jobs:
                   thread.start();
                   bg = new Handler(thread.getLooper());
                   try {
-                      holdMs = Math.max(5, new JSONObject(prefs(this).getString("cfg", "{}")).optInt("hold", 20)) * 1000L;
+                      JSONObject o = new JSONObject(prefs(this).getString("cfg", "{}"));
+                      holdMs = Math.max(5, o.optInt("hold", 20)) * 1000L;
+                      zone = cleanZone(o.optString("zone", ""));
                   } catch (Exception ignored) { }
               }
 
@@ -1854,15 +2069,34 @@ jobs:
                       stopSelf();
                       return START_NOT_STICKY;
                   }
-                  bg.removeCallbacks(poll);
-                  bg.post(poll);
+                  // keep the processor and Wi-Fi awake while watching, or checks stop when the screen is off
+                  try {
+                      if (cpu == null) {
+                          PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                          cpu = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "mihrab:watch");
+                          cpu.setReferenceCounted(false);
+                          cpu.acquire();
+                      }
+                      if (wifi == null) {
+                          WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                          wifi = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "mihrab:watch");
+                          wifi.setReferenceCounted(false);
+                          wifi.acquire();
+                      }
+                  } catch (Exception ignored) { }
+                  // keep the live picture connected so it shows instantly
+                  CamHub.want(this, "watch", true);
+                  handlerBg().removeCallbacks(poll);
+                  handlerBg().post(poll);
                   return START_STICKY;
               }
+
+              private Handler handlerBg() { return bg; }
 
               private final Runnable poll = new Runnable() {
                   @Override
                   public void run() {
-                      long wait = 1000;
+                      long wait = 500;
                       try {
                           String m = mode();
                           if ("off".equals(m)) { stopSelf(); return; }
@@ -1872,19 +2106,160 @@ jobs:
                               wait = fails > 5 ? 15000 : 3000;   // camera offline: don't hammer it
                           } else {
                               fails = 0;
-                              if (seen) {
+                              boolean hit = seen && inArea(seen);
+                              if (!seen) inArea(false);
+                              if (hit) {
                                   lastSeen = System.currentTimeMillis();
                                   if (!seenBefore) main.post(WatchService.this::arrived);
                               }
-                              seenBefore = seen;
+                              seenBefore = hit;
                           }
                       } catch (Exception e) {
                           state = "unreachable";
                           wait = 5000;
                       }
-                      bg.postDelayed(this, wait);
+                      handlerBg().postDelayed(this, wait);
                   }
               };
+
+              static String cleanZone(String z) {
+                  if (z == null || z.length() != ZW * ZH || z.indexOf('1') < 0 || z.indexOf('0') < 0) return "";
+                  return z;
+              }
+
+              /** Is the person inside the chosen area? Compares the camera's picture with a reference
+               *  picture of the area taken when nobody was there. Without an area, always yes. */
+              private boolean inArea(boolean seen) {
+                  String z = zone;
+                  if (z.isEmpty()) return true;
+                  long now = SystemClock.elapsedRealtime();
+                  if (!seen) {
+                      inZone = false;
+                      if (ref == null || now - bgAt > 15000) {      // refresh the empty-area picture every 15 s
+                          int[] g = grab();
+                          if (g != null) { ref = g; bgAt = now; }
+                      }
+                      prev = null;
+                      return false;
+                  }
+                  if (now - lastGrab < 400) return inZone;
+                  lastGrab = now;
+                  int[] cur = grab();
+                  if (cur == null) return inZone;                  // couldn't get a picture: keep the last answer
+                  boolean moving = prev == null || changedInZone(cur, prev, z);
+                  if (moving) lastMove = now;
+                  else if (now - lastMove > 60000) { ref = cur; bgAt = now; }   // parked car or still scene: make it the new normal
+                  boolean hit = moving && prev != null;
+                  if (ref != null && changedInZone(cur, ref, z)) hit = true;
+                  prev = cur;
+                  inZone = hit;
+                  return hit;
+              }
+
+              static final int GW = 96, GH = 54;
+
+              /** True if enough of a watched cell differs between two small grey pictures.
+               *  A change across most of the picture (lights, clouds, night vision) is ignored. */
+              static boolean changedInZone(int[] a, int[] b, String z) {
+                  long sa = 0, sb = 0;
+                  for (int i = 0; i < a.length; i++) { sa += a[i]; sb += b[i]; }
+                  int shift = (int) ((sa - sb) / a.length);       // overall brightness change
+                  int cw = GW / ZW, ch = GH / ZH, need = Math.max(3, cw * ch * 3 / 10);
+                  int hitCells = 0, zoneHits = 0;
+                  for (int cy = 0; cy < ZH; cy++) {
+                      for (int cx = 0; cx < ZW; cx++) {
+                          int n = 0;
+                          for (int y = cy * ch; y < cy * ch + ch; y++)
+                              for (int x = cx * cw; x < cx * cw + cw; x++) {
+                                  int i = y * GW + x;
+                                  if (Math.abs(a[i] - shift - b[i]) > 28) n++;
+                              }
+                          if (n >= need) {
+                              hitCells++;
+                              if (z.charAt(cy * ZW + cx) == '1') zoneHits++;
+                          }
+                      }
+                  }
+                  if (hitCells > ZW * ZH * 55 / 100) return false;
+                  return zoneHits > 0;
+              }
+
+              /** A small grey copy of the camera's current picture, or null. */
+              private int[] grab() {
+                  try {
+                      byte[] jpg = snapshot(this);
+                      if (jpg == null) return null;
+                      return gray(jpg);
+                  } catch (Exception e) {
+                      return null;
+                  }
+              }
+
+              static int[] gray(byte[] jpg) {
+                  BitmapFactory.Options o = new BitmapFactory.Options();
+                  o.inJustDecodeBounds = true;
+                  BitmapFactory.decodeByteArray(jpg, 0, jpg.length, o);
+                  int sample = 1;
+                  while (o.outWidth / (sample * 2) >= 200) sample *= 2;
+                  o = new BitmapFactory.Options();
+                  o.inSampleSize = sample;
+                  Bitmap full = BitmapFactory.decodeByteArray(jpg, 0, jpg.length, o);
+                  if (full == null) return null;
+                  Bitmap sm = Bitmap.createScaledBitmap(full, GW, GH, true);
+                  int[] px = new int[GW * GH];
+                  sm.getPixels(px, 0, GW, 0, 0, GW, GH);
+                  if (sm != full) sm.recycle();
+                  full.recycle();
+                  for (int i = 0; i < px.length; i++) {
+                      int c = px[i];
+                      px[i] = (((c >> 16) & 255) * 30 + ((c >> 8) & 255) * 59 + (c & 255) * 11) / 100;
+                  }
+                  return px;
+              }
+
+              /** The camera's current picture as a JPEG (small size where the camera allows it), or null. */
+              static byte[] snapshot(Context c) throws Exception {
+                  SharedPreferences p = MainActivity.prefs(c);
+                  String ip = p.getString("ip", "").trim();
+                  if (ip.isEmpty()) return null;
+                  String user = p.getString("user", "admin"), pass = p.getString("pass", "");
+                  String[] order = scheme != null ? new String[]{scheme} : new String[]{"http", "https"};
+                  for (String sc : order) {
+                      for (int attempt = 0; attempt < 2; attempt++) {
+                          String auth = token != null && System.currentTimeMillis() < tokenUntil
+                                  ? "&token=" + token : "&user=" + enc(user) + "&password=" + enc(pass);
+                          HttpURLConnection con;
+                          try {
+                              con = conn(sc + "://" + ip + "/cgi-bin/api.cgi?cmd=Snap&channel=0&rs=m" + System.nanoTime() + "&width=640&height=360" + auth);
+                              con.setReadTimeout(5000);
+                              String type = con.getContentType() == null ? "" : con.getContentType();
+                              byte[] body = readBytes(con);
+                              if (type.startsWith("image") || (body.length > 3 && (body[0] & 255) == 0xFF && (body[1] & 255) == 0xD8)) {
+                                  scheme = sc;
+                                  return body;
+                              }
+                              // a JSON error: probably needs a login token
+                              if (attempt == 0 && login(sc, ip, user, pass)) continue;
+                              return null;
+                          } catch (Exception e) {
+                              break;
+                          }
+                      }
+                  }
+                  return null;
+              }
+
+              private static byte[] readBytes(HttpURLConnection c) throws Exception {
+                  try (InputStream in = c.getInputStream()) {
+                      ByteArrayOutputStream o = new ByteArrayOutputStream();
+                      byte[] b = new byte[16384];
+                      int n;
+                      while ((n = in.read(b)) > 0) o.write(b, 0, n);
+                      return o.toByteArray();
+                  } finally {
+                      c.disconnect();
+                  }
+              }
 
               /** Someone has just appeared: bring the clock forward with the camera full screen. */
               private void arrived() {
@@ -1897,36 +2272,45 @@ jobs:
               }
 
               /** true = someone there, false = nobody, null = couldn't ask. */
+              /** Reolink's own smart detection for one kind ("people" or "vehicle"): null if the camera hasn't got it. */
+              private static JSONObject aiKind(JSONObject v, String kind) {
+                  JSONObject o = v.optJSONObject(kind);
+                  if (o == null && v.optJSONObject("value") != null) o = v.optJSONObject("value").optJSONObject(kind);
+                  return o != null && o.optInt("support", 1) != 0 ? o : null;
+              }
+
+              /** mode: person, vehicle, both (person or vehicle), motion. */
               private Boolean ask(String m) throws Exception {
                   SharedPreferences p = MainActivity.prefs(this);
                   String ip = p.getString("ip", "").trim();
                   if (ip.isEmpty()) { state = "off"; return null; }
                   String user = p.getString("user", "admin"), pass = p.getString("pass", "");
-                  boolean person = "person".equals(m);
-                  JSONObject v = command(ip, user, pass, person ? "GetAiState" : "GetMdState");
-                  if (v == null) return null;
-                  if (person) {
-                      JSONObject ppl = v.optJSONObject("people");
-                      if (ppl == null && v.optJSONObject("value") != null) ppl = v.optJSONObject("value").optJSONObject("people");
-                      if (ppl != null && ppl.optInt("support", 1) != 0) {
-                          state = "ok";
+                  boolean wantP = "person".equals(m) || "both".equals(m), wantV = "vehicle".equals(m) || "both".equals(m);
+                  if (wantP || wantV) {
+                      JSONObject v = command(ip, user, pass, "GetAiState");
+                      if (v == null) return null;
+                      JSONObject ppl = wantP ? aiKind(v, "people") : null, veh = wantV ? aiKind(v, "vehicle") : null;
+                      if (ppl != null || veh != null) {
+                          state = (wantP && ppl == null) || (wantV && veh == null) ? "partial" : "ok";
                           usingMotion = false;
-                          return ppl.optInt("alarm_state", 0) == 1;
+                          return (ppl != null && ppl.optInt("alarm_state", 0) == 1) || (veh != null && veh.optInt("alarm_state", 0) == 1);
                       }
-                      // this camera has no person detection: fall back to motion
+                      // this camera has no smart detection: fall back to motion
                       JSONObject md = command(ip, user, pass, "GetMdState");
                       if (md == null) return null;
                       state = "nosupport";
                       usingMotion = true;
                       return md.optInt("state", 0) == 1;
                   }
+                  JSONObject v = command(ip, user, pass, "GetMdState");
+                  if (v == null) return null;
                   state = "ok";
                   usingMotion = true;
                   return v.optInt("state", 0) == 1;
               }
 
               /** Runs one Reolink API command and returns its "value" object. */
-              private JSONObject command(String ip, String user, String pass, String cmd) throws Exception {
+              private static JSONObject command(String ip, String user, String pass, String cmd) throws Exception {
                   String[] order = scheme != null ? new String[]{scheme} : new String[]{"http", "https"};
                   for (String sc : order) {
                       String auth = token != null && System.currentTimeMillis() < tokenUntil
@@ -1961,7 +2345,7 @@ jobs:
                   return null;
               }
 
-              private boolean login(String sc, String ip, String user, String pass) {
+              private static boolean login(String sc, String ip, String user, String pass) {
                   try {
                       JSONObject u = new JSONObject().put("userName", user).put("password", pass);
                       JSONArray req = new JSONArray().put(new JSONObject().put("cmd", "Login")
@@ -2029,6 +2413,9 @@ jobs:
               @Override
               public void onDestroy() {
                   bg.removeCallbacks(poll);
+                  CamHub.want(this, "watch", false);
+                  try { if (cpu != null) cpu.release(); } catch (Exception ignored) { }
+                  try { if (wifi != null) wifi.release(); } catch (Exception ignored) { }
                   thread.quitSafely();
                   state = "off";
                   super.onDestroy();

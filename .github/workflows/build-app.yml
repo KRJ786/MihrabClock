@@ -669,7 +669,8 @@ jobs:
                       back.setScaleType(ImageView.ScaleType.CENTER_CROP);
                       root.addView(back, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                       View shade = new View(this);
-                      shade.setBackgroundColor(0x66000000);
+                      int dark = MainActivity.prefs(this).getInt("dark", 40);
+                      shade.setBackgroundColor(Math.round(dark * 2.55f) << 24);
                       root.addView(shade, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                   } else {
                       root.setBackgroundColor(Color.BLACK);
@@ -1149,17 +1150,18 @@ jobs:
                   try {
                       int w = web.getWidth(), h = web.getHeight();
                       if (w < 10 || h < 10) return;
-                      float k = 1f / 10f;
+                      // blur strength from the clock's Camera settings: 0 none, 1 light, 2 medium, 3 strong
+                      int level = prefs(this).getInt("blur", 2);
+                      float k = level <= 0 ? 1f / 2f : level == 1 ? 1f / 6f : level == 2 ? 1f / 10f : 1f / 16f;
+                      int passes = level <= 0 ? 0 : level == 1 ? 1 : level == 2 ? 3 : 4;
                       int bw = Math.max(8, Math.round(w * k)), bh = Math.max(8, Math.round(h * k));
                       Bitmap b = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
                       Canvas cv = new Canvas(b);
                       cv.scale(k, k);
                       web.draw(cv);
-                      boxBlur(b, 3);
-                      boxBlur(b, 3);
-                      boxBlur(b, 3);
-                      CamHub.backdrop = Bitmap.createScaledBitmap(b, bw * 2, bh * 2, true);
-                      b.recycle();
+                      for (int i = 0; i < passes; i++) boxBlur(b, level == 1 ? 2 : 3);
+                      CamHub.backdrop = level <= 0 ? b : Bitmap.createScaledBitmap(b, bw * 2, bh * 2, true);
+                      if (CamHub.backdrop != b) b.recycle();
                   } catch (Throwable ignored) { }
               }
 
@@ -1386,6 +1388,15 @@ jobs:
 
                   /** Where the clock page's camera widget is, in screen pixels; vis=false hides the video. */
                   @JavascriptInterface
+                  /** How the clock looks behind the full-screen camera: blur 0-3, dark 0-90 (percent). */
+                  @JavascriptInterface
+                  public void camLook(int blur, int dark) {
+                      prefs(MainActivity.this).edit()
+                              .putInt("blur", Math.max(0, Math.min(3, blur)))
+                              .putInt("dark", Math.max(0, Math.min(90, dark))).apply();
+                      runOnUiThread(() -> { if (!asleep) captureBackdrop(); });
+                  }
+
                   /** The clock is awake and showing normally: refresh the picture used behind the full-screen camera. */
                   @JavascriptInterface
                   public void backdrop(boolean awake) {
@@ -1506,7 +1517,7 @@ jobs:
                       new Thread(() -> {
                           String data = "";
                           try {
-                              byte[] jpg = WatchService.snapshot(MainActivity.this);
+                              byte[] jpg = WatchService.snapshot(MainActivity.this, false);
                               if (jpg != null) data = "data:image/jpeg;base64," + Base64.encodeToString(jpg, Base64.NO_WRAP);
                           } catch (Exception ignored) { }
                           final String d = data;
@@ -2219,6 +2230,11 @@ jobs:
 
               /** The camera's current picture as a JPEG (small size where the camera allows it), or null. */
               static byte[] snapshot(Context c) throws Exception {
+                  return snapshot(c, true);
+              }
+
+              /** small=false: the camera's full picture at its own shape (for choosing the detection area). */
+              static byte[] snapshot(Context c, boolean small) throws Exception {
                   SharedPreferences p = MainActivity.prefs(c);
                   String ip = p.getString("ip", "").trim();
                   if (ip.isEmpty()) return null;
@@ -2230,7 +2246,7 @@ jobs:
                                   ? "&token=" + token : "&user=" + enc(user) + "&password=" + enc(pass);
                           HttpURLConnection con;
                           try {
-                              con = conn(sc + "://" + ip + "/cgi-bin/api.cgi?cmd=Snap&channel=0&rs=m" + System.nanoTime() + "&width=640&height=360" + auth);
+                              con = conn(sc + "://" + ip + "/cgi-bin/api.cgi?cmd=Snap&channel=0&rs=m" + System.nanoTime() + (small ? "&width=640&height=360" : "") + auth);
                               con.setReadTimeout(5000);
                               String type = con.getContentType() == null ? "" : con.getContentType();
                               byte[] body = readBytes(con);

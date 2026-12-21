@@ -348,6 +348,13 @@ a{color:var(--tile)}
       <div><label class="f" for="cW">Show the camera full screen</label><select id="cW"><option value="off">Off</option><option value="person">When it sees a person</option><option value="vehicle">When it sees a car</option><option value="both">When it sees a person or a car</option><option value="motion">When it sees any movement</option></select></div>
       <div><label class="f" for="cH">Go back to the clock</label><select id="cH"><option value="10">10 seconds after they leave</option><option value="20">20 seconds after they leave</option><option value="30">30 seconds after they leave</option><option value="60">1 minute after they leave</option></select></div>
     </div>
+    <div id="lookBox"><label class="f" style="margin-top:14px">Around the full-screen camera picture</label>
+    <p class="muted" style="margin:0 0 8px">The clock shows blurred and darkened behind the camera picture.</p>
+    <div class="g2">
+      <div><label class="f" for="cBlur">Blur</label><select id="cBlur"><option value="0">None</option><option value="1">Light</option><option value="2">Medium</option><option value="3">Strong</option></select></div>
+      <div><label class="f" for="cDark">Darkness</label><div class="vol"><input type="range" id="cDark" min="0" max="90" step="5" aria-label="Darkness behind the camera"><output id="cDarkO"></output></div></div>
+    </div>
+    <div class="actions"><button class="btn" id="cLookTry"><i data-i="camera"></i>See how it looks</button></div></div>
     <div id="zoneBox"><label class="f" style="margin-top:12px">Where to look</label>
     <p class="muted" style="margin:0 0 8px">Choose the part of the picture that counts, for example your driveway and front door, so people and cars passing on the road or sidewalk don't turn the clock on. The camera still decides whether it's a person or a car; the clock only checks where.</p>
     <div class="actions"><button class="btn" id="zoneEdit"><i data-i="grid"></i>Choose the area</button><span class="muted" id="zoneSum"></span></div></div>
@@ -419,7 +426,7 @@ body.adhan .bg::after{opacity:.35}
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
-const APP_VERSION='1.24',APP_UPDATED='20 December 2026';
+const APP_VERSION='1.26',APP_UPDATED='20 December 2026';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const I={schedule:'M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5M16 2v4M8 2v4M3 10h5M17.5 17.5 16 16.3V14M22 16a6 6 0 1 1-12 0 6 6 0 0 1 12 0z',moon:'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9zM19 2v4M21 4h-4',sliders:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',move:'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3',eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',camera:'M16 10l5.2-3.5a.5.5 0 0 1 .8.4v10.2a.5.5 0 0 1-.8.4L16 14M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z',expand:'M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3',bell:'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',clock:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',music:'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',palette:'M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.5 3.3A1.7 1.7 0 0 1 12 22zM7.5 10.5h.01M12 7.5h.01M16.5 10.5h.01',pin:'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',table:'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18',monitor:'M2 3h20v14H2zM8 21h8M12 17v4',image:'M3 3h18v18H3zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21',play:'M7 4l13 8-13 8z',stop:'M6 6h12v12H6z',trash:'M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2',plus:'M12 5v14M5 12h14',check:'M20 6 9 17l-5-5',chev:'M6 9l6 6 6-6',rewind:'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',pause:'M6 4h4v16H6zM14 4h4v16h-4z',x:'M18 6 6 18M6 6l12 12'};
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
@@ -469,7 +476,7 @@ function showPhoto(bg,url,pos){
 
 const store={get(k,d){try{const v=localStorage.getItem('mihrab.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mihrab.'+k,JSON.stringify(v))}catch(e){}}};
 let devTz='America/Toronto';try{devTz=Intl.DateTimeFormat().resolvedOptions().timeZone||devTz}catch(e){}
-const S=Object.assign({city:'Brampton NW',lat:43.745,lng:-79.8,tz:'America/Toronto',fmt:'12',adj:0,az:{imsak:false,fajr:true,dhuhr:true,maghrib:true},snd:'chime',sleep:30,scr:'off',wxv:'hours',mot:'off',motS:'med',motA:'21:00',motB:'07:00',rot:60,tr:45,aon:'none',aonA:'07:00',aonB:'22:00',wx:'c',navh:true,camW:'off',camH:20,camZ:'',azv:{imsak:100,fajr:100,dhuhr:100,maghrib:100},show:['imsak','fajr','dhuhr','maghrib'],mode:'auto',theme:'month',bgm:'scene',
+const S=Object.assign({city:'Brampton NW',lat:43.745,lng:-79.8,tz:'America/Toronto',fmt:'12',adj:0,az:{imsak:false,fajr:true,dhuhr:true,maghrib:true},snd:'chime',sleep:30,scr:'off',wxv:'hours',mot:'off',motS:'med',motA:'21:00',motB:'07:00',rot:60,tr:45,aon:'none',aonA:'07:00',aonB:'22:00',wx:'c',navh:true,camW:'off',camH:20,camZ:'',camBlur:2,camDark:40,azv:{imsak:100,fajr:100,dhuhr:100,maghrib:100},show:['imsak','fajr','dhuhr','maghrib'],mode:'auto',theme:'month',bgm:'scene',
   sched:[{id:'ahd',name:'Duʿāʾ ʿAhd',rec:'',mode:'fajr',off:10,time:'06:30',days:[0,1,2,3,4,5,6],on:true}]},store.get('settings2',{}));
 if(!S.v3){S.bgm='cal';S.v3=1}
 S.azv=Object.assign({imsak:100,fajr:100,dhuhr:100,maghrib:100},S.azv||{});S.sched.forEach(s=>{if(s.vol==null)s.vol=100});
@@ -888,7 +895,7 @@ function fillS(){
   const L=loc(),[y,mo]=ymd(new Date(),L.tz);$('#ttYear').value=mo===12?y+1:y;
   $$('[data-az]').forEach(c=>c.checked=!!S.az[c.dataset.az]);
   $$('[data-azv]').forEach(c=>{c.value=S.azv[c.dataset.azv];c.parentNode.querySelector('output').textContent=c.value+'%'});
-  $('#sNav').value=S.navh?'1':'0';$('#cW').value=S.camW||'off';$('#cH').value=String(S.camH||20);zoneSum();
+  $('#sNav').value=S.navh?'1':'0';fillLook();$('#cW').value=S.camW||'off';$('#cH').value=String(S.camH||20);zoneSum();
   $$('[data-show]').forEach(c=>c.checked=S.show.includes(c.dataset.show));
 }
 function applyS(){
@@ -903,7 +910,7 @@ function applyS(){
   const sh=[...$$('[data-show]')].filter(x=>x.checked).map(x=>x.dataset.show);if(sh.length)S.show=sh;else $$('[data-show]').forEach(c=>c.checked=S.show.includes(c.dataset.show));
   save();recompute(new Date());tick();
 }
-$$('#settings select:not(#pMonth):not(#cQ),#settings input:not([type=file]):not(#ttYear):not(#camSec input):not([data-wg]),#azBox select,#azBox input').forEach(el=>el.addEventListener('change',applyS));
+$$('#settings select:not(#pMonth):not(#cQ):not(#cBlur),#settings input:not([type=file]):not(#ttYear):not(#camSec input):not([data-wg]),#azBox select,#azBox input').forEach(el=>el.addEventListener('change',applyS));
 $('#sOp').addEventListener('input',e=>{S.tr=+e.target.value;$('#sOpV').textContent=S.tr+'%';applyGlass()});
 $('#pFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const m=+$('#pMonth').value;try{await iput('bg-'+m,f);S.bgm='photo';$('#sBg').value='photo';save();bgKey='';applyTheme();$('#pMsg').textContent=`Photo saved for ${m?MONTHS[m-1]:'every month'}.`}catch(err){$('#pMsg').textContent='This browser could not save the photo.'}e.target.value=''});
 $('#pDel').onclick=async()=>{const m=+$('#pMonth').value;await idel('bg-'+m);bgKey='';applyTheme();$('#pMsg').textContent=`Photo removed for ${m?MONTHS[m-1]:'every month'}.`};
@@ -989,6 +996,12 @@ function renderAlarmStatus(){
 $('#alStat').addEventListener('click',e=>{const b=e.target.closest('[data-fix]');if(b&&window.MihrabApp)MihrabApp.openSetting(b.dataset.fix)});
 $('#motStat').addEventListener('click',e=>{const b=e.target.closest('[data-fix]');if(b&&window.MihrabApp)MihrabApp.openSetting(b.dataset.fix)});
 /* ---- camera full screen when someone comes (Android app) ---- */
+function pushLook(){const A=window.MihrabApp;if(A&&A.camLook)try{A.camLook(+S.camBlur,+S.camDark)}catch(e){}}
+function fillLook(){$('#cBlur').value=String(S.camBlur);$('#cDark').value=S.camDark;$('#cDarkO').textContent=S.camDark+'%'}
+$('#cBlur').addEventListener('change',e=>{e.stopPropagation();S.camBlur=+e.target.value;save();pushLook()});
+$('#cDark').addEventListener('change',e=>{S.camDark=+e.target.value;save();pushLook()});
+$('#cDark').addEventListener('input',e=>{$('#cDarkO').textContent=e.target.value+'%'});
+$('#cLookTry').onclick=()=>{const A=window.MihrabApp;if(!A)return;closeP();setTimeout(()=>{pushLook();setTimeout(()=>A.openCamera&&A.openCamera(),400)},500)};
 function pushWatch(){const A=window.MihrabApp;if(!A||!A.setWatch)return;try{A.setWatch(JSON.stringify({mode:S.camW||'off',hold:+S.camH||20,zone:S.camZ||''}))}catch(e){}setTimeout(renderWatch,2500);zoneSum()}
 /* ---- detection area: 16 x 9 squares over the camera picture ---- */
 const ZN=16*9;let zDraft='',zPaint=null;
@@ -997,8 +1010,9 @@ function zoneDraw(){$('#zoneGrid').innerHTML=[...zDraft].map((c,i)=>`<i data-z="
 function zoneSet(i,v){if(i<0||zDraft[i]===v)return;zDraft=zDraft.slice(0,i)+v+zDraft.slice(i+1);const el=$('#zoneGrid').children[i];if(el)el.classList.toggle('on',v==='1')}
 function zoneAt(e){const r=$('#zoneStage').getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*16),y=Math.floor((e.clientY-r.top)/r.height*9);return x<0||y<0||x>15||y>8?-1:y*16+x}
 function zoneSnap(){const A=window.MihrabApp;$('#zoneMsg').textContent='Getting a picture from the camera…';if(A&&A.camSnap)A.camSnap();else $('#zoneMsg').textContent='The camera picture is only available in the tablet app.'}
+$('#zoneImg').addEventListener('load',e=>{const im=e.target;if(im.naturalWidth&&im.naturalHeight){S.camAR=im.naturalWidth/im.naturalHeight;save();$('#zoneStage').style.aspectRatio=String(S.camAR)}});
 window.mihrabSnap=d=>{if(d){$('#zoneImg').src=d;$('#zoneMsg').textContent=''}else $('#zoneMsg').textContent='Couldn\'t get a picture from the camera. Check that HTTP or HTTPS is turned on for the camera, then tap New picture.'};
-$('#zoneEdit').onclick=()=>{const z=S.camZ||'';zDraft=z.length===ZN?z:'1'.repeat(ZN);zoneDraw();$('#zoneEd').hidden=false;zoneSnap()};
+$('#zoneEdit').onclick=()=>{if(S.camAR)$('#zoneStage').style.aspectRatio=String(S.camAR);const z=S.camZ||'';zDraft=z.length===ZN?z:'1'.repeat(ZN);zoneDraw();$('#zoneEd').hidden=false;zoneSnap()};
 $('#zoneStage').addEventListener('pointerdown',e=>{const i=zoneAt(e);if(i<0)return;e.preventDefault();$('#zoneStage').setPointerCapture(e.pointerId);zPaint=zDraft[i]==='1'?'0':'1';zoneSet(i,zPaint)});
 $('#zoneStage').addEventListener('pointermove',e=>{if(zPaint)zoneSet(zoneAt(e),zPaint)});
 ['pointerup','pointercancel'].forEach(t=>$('#zoneStage').addEventListener(t,()=>{zPaint=null}));
@@ -1023,6 +1037,7 @@ if(APP){
   $('#camBtn').onclick=()=>APP.openCamera();$('#cOpen').onclick=()=>APP.openCamera();$('#cReo').onclick=()=>APP.openReolink();
   const fillCam=()=>{let c={};try{c=JSON.parse(APP.getCamera())}catch(e){}$('#cIp').value=c.ip||'';$('#cUser').value=c.user||'admin';$('#cQ').value=c.quality||'sub';$('#cPass').value='';$('#cPass').placeholder=c.hasPass?'Saved (type to change)':'';$('#camSub').textContent=c.ip?'Camera at '+c.ip:'Not set up yet'};
   fillCam();camReady=!!$('#cIp').value;if(APP.setMotion){$('#motSec').hidden=false}
+  if(APP.camLook)pushLook();else $('#lookBox').hidden=true;
   if(APP.setWatch){pushWatch();$('[data-open="settings"]').addEventListener('click',()=>setTimeout(renderWatch,300))}else{$('#cW').closest('.g2').hidden=true;$('#cW').closest('.g2').previousElementSibling.hidden=true;$('#cW').closest('.g2').previousElementSibling.previousElementSibling.hidden=true}
   window.mihrabMotion=()=>{if(editing)return;if(sleepEl.classList.contains('on'))wake();else armSleep()};
   $('#cSave').onclick=()=>{setTimeout(()=>{camReady=!!$('#cIp').value;applyLayout()},50);const ip=$('#cIp').value.trim();if(ip&&!/^[\w.-]+$/.test(ip)){$('#cMsg').textContent='Enter just the address, like 192.168.1.50.';return}

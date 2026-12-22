@@ -428,7 +428,7 @@ body.adhan .bg::after{opacity:.35}
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
-const APP_VERSION='1.30';
+const APP_VERSION='1.31';
 /* the date this page was last changed on the server (GitHub Pages reports it), never earlier than the date written here */
 const APP_UPDATED=(()=>{const base=new Date(2026,11,22),lm=new Date(document.lastModified),d=location.protocol.startsWith('http')&&!isNaN(lm)&&lm>base&&lm<=new Date()?lm:base;return d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})})();
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -617,12 +617,14 @@ function renderList(now){
   $('#list').innerHTML=SR.map(([k,n])=>`<li class="${k===nxt?'on ':''}${D[k]<=now?'past':''}"><span class="nm">${n}</span><span class="tm">${fmtT(D[k],L.tz)}</span>${S.az[k]?'<svg class="bell" viewBox="0 0 24 24" aria-label="Alert on"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.4-2h-4.8a2.5 2.5 0 0 0 2.4 2Zm7-6V11a7 7 0 0 0-5.5-6.8V3.5a1.5 1.5 0 0 0-3 0v.7A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg>':'<span></span>'}</li>`).join('');
   fitSoon();
 }
+/* rounded countdowns: exact days only when close, then weeks, then months */
 function inDays(n){
-  const pl=(v,w)=>v+' '+w+(v===1?'':'s');let mo=0,wk,d=n;
-  if(n>=60){mo=Math.floor(n/30);d=n%30}
-  wk=Math.floor(d/7);d=d%7;
-  const parts=[mo&&pl(mo,'month'),wk&&pl(wk,'week'),d&&pl(d,'day')].filter(Boolean).slice(0,2);
-  return (mo?'in about ':'in ')+parts.join(' and ');
+  if(n<7)return `in ${n} days`;
+  if(n<14)return 'next week';
+  if(n<28)return `in ${Math.floor(n/7)} weeks`;
+  if(n>=335)return 'in about a year';
+  const m=Math.max(1,Math.round(n/30));
+  return `in about ${m} month${m===1?'':'s'}`;
 }
 function renderOcc(L){
   const u=upcoming;

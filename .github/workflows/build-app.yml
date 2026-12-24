@@ -852,6 +852,7 @@ jobs:
           import android.content.Context;
           import android.content.Intent;
           import android.content.SharedPreferences;
+          import android.content.res.Configuration;
           import android.net.ConnectivityManager;
           import android.net.NetworkInfo;
           import android.net.Uri;
@@ -1189,6 +1190,22 @@ jobs:
                   b.setPixels(px, 0, w, 0, 0, w, h);
               }
 
+              /** True when the tablet's own display setting is dark right now (it can switch at sunset and sunrise). */
+              private boolean deviceNight() {
+                  return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+              }
+
+              /** Tell the page whether the tablet is in dark mode, for "Follow device". */
+              private void pushNight() {
+                  if (ready) web.evaluateJavascript("window.mihrabNight&&mihrabNight(" + deviceNight() + ")", null);
+              }
+
+              @Override
+              public void onConfigurationChanged(Configuration c) {
+                  super.onConfigurationChanged(c);
+                  pushNight();
+              }
+
               /** Screen turned back on (power button) or returning from the camera: wake the clock. */
               @Override
               protected void onResume() {
@@ -1197,6 +1214,7 @@ jobs:
                   inFront = true;
                   if (camVis) startCam();
                   if (ready) web.evaluateJavascript("window.mihrabWake&&mihrabWake()", null);
+                  pushNight();
               }
 
               @Override
@@ -1444,6 +1462,10 @@ jobs:
                           return "{}";
                       }
                   }
+
+                  /** The page asks whether the tablet is in dark mode. */
+                  @JavascriptInterface
+                  public boolean night() { return deviceNight(); }
 
                   /** The clock calls this once it has started properly. */
                   @JavascriptInterface

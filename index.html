@@ -27,7 +27,7 @@ legend,.ph h2{display:flex;align-items:center;gap:10px}
 legend .ic,.ddh .ic{color:var(--tile)}
 .dd summary{list-style:none;cursor:pointer;display:block;min-height:44px}.dd summary::-webkit-details-marker{display:none}
 .ddh{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px}.ddh .chev{margin-inline-start:auto;display:grid;transition:transform .2s}.ddh .chev .ic{color:var(--mute)}
-.dd summary .muted{display:block;margin-top:4px}.dd .chev{transform:none}.dd[open]>summary .chev{transform:rotate(180deg)}
+.dd summary .muted{display:block;margin-top:4px}.dd .chev{transform:none}.dd[open]>summary .chev{transform:rotate(180deg)}.dd.closing>summary .chev{transform:none}
 fieldset.sx{padding:12px 0}.sx>.dd>summary{min-height:52px;display:flex;flex-direction:column;justify-content:center}.sx>.dd[open]>summary{margin-bottom:6px}
 .subdd{margin-top:18px;border:1px solid var(--line);border-radius:14px;padding:10px 14px;background:var(--bg)}.subdd .ddh{font-size:17px}
 .cols{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:4px 0 10px}.cols span{padding:6px 2px;border-radius:8px;background:var(--soft);border:1px solid var(--line);font-size:13.5px;font-weight:500;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -80,7 +80,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--tile)}
 .list li.past .tm{opacity:.5}
 /* ---- widgets: placed in % of the stage, text sized by --k so it fills the box ---- */
 .stage{position:relative;min-height:0;margin-top:clamp(8px,1.5vh,16px)}
-.wg{position:absolute;box-sizing:border-box;border-radius:20px;overflow:hidden;background:color-mix(in srgb,var(--panel) var(--ga,55%),transparent);backdrop-filter:blur(12px);border:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.wg{position:absolute;box-sizing:border-box;border-radius:var(--wr,20px);overflow:hidden;background:color-mix(in srgb,var(--panel) var(--ga,55%),transparent);backdrop-filter:blur(var(--wb,12px));-webkit-backdrop-filter:blur(var(--wb,12px));border:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
 .wg:not(.on){display:none!important}
 .wc{position:absolute;inset:0;box-sizing:border-box;padding:calc(var(--k,1)*14px) calc(var(--k,1)*20px);overflow:hidden;display:flex;flex-direction:column;justify-content:safe center;--k:1}
 #wClock .clock{font-size:calc(var(--k)*140px)}
@@ -108,6 +108,9 @@ input[type=range]{width:100%;height:44px;accent-color:var(--tile)}
 .wxH small,.wxD small{color:var(--mute);font-size:calc(var(--k)*15px)}
 .wxH .ic,.wxD .ic{width:calc(var(--k)*30px);height:calc(var(--k)*30px);color:var(--tile)}
 .wxD .lo{color:var(--mute)}
+.wxAl{position:absolute;top:8px;right:8px;z-index:2;width:36px;height:36px;border-radius:50%;border:0;display:grid;place-items:center;background:var(--tile);color:var(--panel);box-shadow:0 2px 8px rgb(0 0 0/.25)}.wxAl .ic{width:20px;height:20px}.wxAl.watch{background:#e8a317;color:#241800}.wxAl.warn{background:#d9473f;color:#fff}
+body.editing .wxAl{display:none}
+#wx.hasAl .wc{padding-right:calc(var(--k,1)*20px + 40px)}
 #wCam{background:#000;border-color:color-mix(in srgb,var(--line) 70%,transparent)}
 .camPh{align-items:center;justify-content:center;gap:10px;color:#ddd;font-size:16px}.camPh .ic{width:40px;height:40px}
 /* edit mode */
@@ -138,8 +141,8 @@ body.editing .nav{visibility:hidden}
       <div class="dates"><div id="greg"></div><div class="h" id="hijri"></div></div>
       <div class="note" id="occ"></div>
     </div></div>
-    <div class="wg" data-w="weather" id="wx" hidden><div class="wc wxIn" role="button" aria-label="Open the weather app">
-      <div class="wxRow"><div class="wxNow"><span id="wxIc"></span><b id="wxT"></b><span class="wxTx"><span id="wxC"></span><small id="wxL"></small></span></div><div class="wxH" id="wxH"></div></div>
+    <div class="wg" data-w="weather" id="wx" hidden><button class="wxAl" id="wxAl" hidden></button><div class="wc wxIn" role="button" aria-label="Open the weather app">
+      <div class="wxRow"><div class="wxNow"><span id="wxIc"></span><b id="wxT"></b><span class="wxTx"><span id="wxC"></span><small id="wxF"></small></span></div><div class="wxH" id="wxH"></div></div>
       <div class="wxD" id="wxD"></div>
     </div></div>
     <div class="wg" data-w="times" id="wTimes"><div class="wc"><ul class="list" id="list" aria-label="Prayer times"></ul></div></div>
@@ -215,18 +218,7 @@ a{color:var(--tile)}
 .vol{display:flex;align-items:center;gap:10px;font-size:15px}.vol input[type=range]{flex:1;accent-color:var(--tile)}.vol output{min-width:3.2em;text-align:end;font-variant-numeric:tabular-nums}
 .azr{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px 12px;padding:8px 0;border-bottom:1px solid var(--line)}.azr .vol{grid-column:1/-1}
 
-.zoneEd{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:clamp(10px,2vw,28px)}
-.zoneEd[hidden]{display:none}
-.zoneIn{background:var(--panel);color:var(--ink);border-radius:18px;padding:clamp(14px,2vw,26px);width:min(1100px,100%);max-height:100%;overflow:auto}
-.zoneIn h2{margin:0 0 6px;font-size:clamp(20px,2.2vw,28px)}
-.zoneStage{position:relative;width:100%;aspect-ratio:16/9;background:#111;border-radius:10px;overflow:hidden;margin:10px 0 14px;touch-action:none;user-select:none}
-.zoneStage img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
-.zoneGrid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(16,1fr);grid-template-rows:repeat(9,1fr)}
-.zoneGrid i{border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.38)}
-.zoneGrid i.on{background:rgba(64,200,150,.28);border-color:rgba(120,255,200,.75)}
-.zoneMsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;text-align:center;padding:20px;pointer-events:none}
-.zoneMsg:empty{display:none}
-.credits{margin-top:8px}.credits summary{cursor:pointer;font-size:14px}.credits ul{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--mute);line-height:1.5}.credits a{color:inherit}
+.credits{margin:0;padding-left:18px;font-size:13px;color:var(--mute);line-height:1.5}.credits a{color:inherit}
 .natSec{grid-column:1/-1;background:var(--soft);border-radius:14px;padding:14px 4px 4px}.natSec h3{margin:0 12px 4px;font-size:18px}.natSec p{margin:0 12px 10px;font-size:14px}.natSec .strip{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}.natSec .nat{position:relative}.natSec .nat i{position:absolute;right:4px;top:2px;font-style:normal;color:#fff;text-shadow:0 0 3px #000;font-size:14px}
 #ytBox{position:fixed;left:0;bottom:0;width:320px;height:180px;opacity:.01;pointer-events:none;z-index:-1;overflow:hidden}
 .sw{display:flex;align-items:center;gap:8px;font-size:15px;white-space:nowrap}
@@ -236,20 +228,20 @@ a{color:var(--tile)}
   <fieldset class="sx" id="azBox" style="border-top:0"><details class="dd"><summary><span class="ddh"><i data-i="bell"></i><span>Adhān</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted">Which prayers, sound and a test</span></summary>
     <div id="sAz"></div>
     <label class="f" for="sSnd">Sound</label><select id="sSnd"></select>
-    <p class="muted">To use your own adhān, add it under My recordings below, then choose it here.</p>
+    <p class="muted">For your own adhān, add it under My recordings, then choose it here.</p>
     <div class="btns"><button class="btn" id="test"><i data-i="play"></i>Play a test</button><button class="btn" id="stopT"><i data-i="stop"></i>Stop</button></div>
   </details></fieldset>
   <fieldset class="sx"><details class="dd"><summary><span class="ddh"><i data-i="clock"></i><span>Scheduled recordings</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted" id="schSub">Duʿāʾ ʿAhd and other timed recordings</span></summary>
-  <p class="muted" style="margin-top:0">Play a recording at a set time, or a set number of minutes after a prayer. Duʿāʾ ʿAhd is ready to go: add your recording below and choose it.</p>
+  <p class="muted" style="margin-top:0">Play a recording at a set time or around a prayer.</p>
   <div id="slist"></div>
   <button class="btn" id="sAdd"><i data-i="plus"></i>Add another</button>
   </details></fieldset>
   <fieldset class="sx"><details class="dd"><summary><span class="ddh"><i data-i="music"></i><span>My recordings</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted" id="recSub">Your adhān and duʿā audio files</span></summary>
-    <p class="muted" style="margin:0 0 6px">MP3 or WAV files. They stay on this device and can be used for the adhān or any schedule.</p>
+    <p class="muted" style="margin:0 0 6px">MP3 or WAV files, kept on this device.</p>
     <input type="file" id="recUp" accept="audio/*" multiple aria-label="Add recordings">
     <label class="f" for="recLink" style="margin-top:12px">Or add from Google Drive or YouTube</label>
     <div class="linkRow"><input type="url" id="recLink" placeholder="Paste a Google Drive or YouTube link" autocomplete="off"><button class="btn pri" id="recLinkAdd"><i data-i="plus"></i>Add</button></div>
-    <p class="muted" style="margin:6px 0 0">Google Drive: share the file as "Anyone with the link" first. It is downloaded and kept on this device. YouTube: the video's sound plays straight from YouTube, so it needs the internet, and an advert may play first.</p>
+    <p class="muted" style="margin:6px 0 0">Drive files must be shared as "Anyone with the link". YouTube needs the internet and may play an advert first.</p>
     <div class="msg" id="recMsg"></div>
     <div id="recList"></div>
   </details></fieldset>
@@ -260,21 +252,42 @@ a{color:var(--tile)}
 #gallery{z-index:25}
 .pane.wide{width:min(1100px,100%)}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
-.gal button{display:block;padding:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg);text-align:start}
+.gal>button{display:block;padding:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg);text-align:start}
 .gal .th{display:block;position:relative;aspect-ratio:16/10;overflow:hidden}
 .gal .th svg,.gal .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .gal .cap{display:block;padding:10px 12px 12px}
 .gal .cap b{display:block;font-weight:500;font-size:17px}
 .gal .cap span{font-size:14px;color:var(--mute)}
-.gal button.cur{outline:3px solid var(--tile);outline-offset:2px}
+.gal>button.cur{outline:3px solid var(--tile);outline-offset:2px}
 .gal .galHead{grid-column:1/-1;display:flex;align-items:center;gap:14px}#galBack .ic{transform:rotate(90deg)}.gal .galHead h3{margin:0;font-size:22px;font-weight:500}.gal .galNote{grid-column:1/-1;margin:-4px 0 0}
 .gal button.pic .th{aspect-ratio:16/9}.gal .moon{position:absolute;right:8px;top:6px;font-style:normal;color:#fff;text-shadow:0 0 4px #000;font-size:18px}
+.gal button.pic.hid img{opacity:.35;filter:grayscale(1)}
+.gal .tag{position:absolute;left:8px;bottom:8px;padding:2px 9px;border-radius:999px;background:rgb(0 0 0/.62);color:#fff;font-size:13px}
+.gal button.add .th{display:grid;place-items:center;align-content:center;gap:6px;background:var(--soft);color:var(--tile);font-weight:500;font-size:16px}.gal button.add .th .ic{position:static;width:34px;height:34px}
+.pd{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:start}@media (max-width:760px){.pd{grid-template-columns:1fr}}
+.pdImg{border-radius:14px;overflow:hidden;aspect-ratio:16/9;background:var(--soft)}.pdImg img{width:100%;height:100%;object-fit:cover;display:block}
+.pdSet label.f:first-of-type{margin-top:0}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:999px;overflow:hidden}.seg button{min-height:44px;padding:0 18px;border:0;background:var(--bg)}.seg button+button{border-inline-start:1px solid var(--line)}.seg button[aria-pressed=true]{background:var(--tile);color:var(--panel)}
+.colRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.colRow input[type=color]{width:58px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:3px;cursor:pointer}
+.sws{display:flex;gap:6px}.sws i{width:26px;height:26px;border-radius:50%;border:1px solid var(--line)}
 .prev{margin-top:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:14px;background:var(--acc);color:var(--panel);font-size:15px}
 .prev .btn{min-height:40px;background:var(--panel);color:var(--ink);border-color:transparent}
 </style>
-  <div class="ph"><h2 id="gh"><i data-i="image"></i>Backgrounds by month</h2><button class="x" data-close aria-label="Close">×</button></div>
-  <p class="muted" id="galIntro">Each Islamic month has its own background and colours. Tap one to see its photos, then tap a photo to preview it on the clock. Switch between photos and painted scenes in Settings › Look.</p>
+  <div class="ph"><h2 id="gh"><i data-i="image"></i>Manage backgrounds</h2><button class="x" data-close aria-label="Close">×</button></div>
+  <div id="galHome">
+    <fieldset class="sx" style="border-top:0"><details class="dd"><summary><span class="ddh"><i data-i="grid"></i><span>Boxes on the clock</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted">Transparency, corners and blur</span></summary>
+      <div class="g3">
+        <div><label class="f" for="sOp">Transparency</label><div class="vol"><input type="range" id="sOp" min="0" max="90" step="5" aria-label="Box transparency"><output id="sOpV"></output></div></div>
+        <div><label class="f" for="sRad">Corner roundness</label><div class="vol"><input type="range" id="sRad" min="0" max="40" step="2" aria-label="Corner roundness"><output id="sRadV"></output></div></div>
+        <div><label class="f" for="sBlr">Blur</label><div class="vol"><input type="range" id="sBlr" min="0" max="30" step="2" aria-label="Blur behind the boxes"><output id="sBlrV"></output></div></div>
+      </div>
+      <div class="btns"><button class="btn" id="boxReset">Reset</button></div>
+    </details></fieldset>
+    <p class="muted" id="galIntro">Tap a month to see, add or hide its photos.</p>
+  </div>
   <div class="gal" id="gal"></div>
+  <fieldset class="sx" id="galCred" style="margin-top:18px"><details class="dd"><summary><span class="ddh"><i data-i="image"></i><span>Photo credits</span><span class="chev"><i data-i="chev"></i></span></span></summary><ul class="credits" id="photoCredits"></ul></details></fieldset>
+  <input type="file" id="upFile" accept="image/*" multiple hidden>
 </div></div>
 
 <div class="sheet" id="occasions" role="dialog" aria-modal="true" aria-labelledby="oh"><div class="pane">
@@ -284,7 +297,7 @@ a{color:var(--tile)}
 .ol .t{font-weight:500;font-size:18px}
 .ol .d{color:var(--mute);font-size:15px}
 .ol .c{grid-row:1/3;grid-column:2;align-self:center;text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--tile);font-weight:500}
-.ol li.today .c{color:var(--acc)}
+.ol li.soon .c{color:var(--acc)}
 </style>
   <div class="ph"><h2 id="oh"><i data-i="moon"></i>Coming occasions</h2><button class="x" data-close aria-label="Close">×</button></div>
   <ul class="ol" id="olist"></ul>
@@ -293,31 +306,26 @@ a{color:var(--tile)}
 
 <div class="sheet" id="settings" role="dialog" aria-modal="true" aria-labelledby="sh"><div class="pane">
   <div class="ph"><h2 id="sh"><i data-i="sliders"></i>Settings</h2><button class="x" data-close aria-label="Close">×</button></div>
-  <fieldset class="sx"><details class="dd"><summary><span class="ddh"><i data-i="palette"></i><span>Look</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted" id="lookSub">Mode, colours, background and times shown</span></summary>
+  <fieldset class="sx"><details class="dd"><summary><span class="ddh"><i data-i="palette"></i><span>Look</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted" id="lookSub">Mode, colours and background</span></summary>
     <div class="g2">
-      <div><label class="f" for="sMode">Mode</label><select id="sMode"><option value="auto">Follow device</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+      <div><label class="f" for="sMode">Mode</label><select id="sMode"><option value="auto">Follow device</option><option value="bg">Match the background</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
       <div><label class="f" for="sTheme">Colours</label><select id="sTheme"></select></div>
     </div>
-    <label class="f" for="sBg">Background</label><select id="sBg"><option value="cal">Photo for the Islamic month</option><option value="scene">Painted scene for the Islamic month</option><option value="photo">Photos I add on this device</option><option value="plain">Plain colour</option></select>
+    <label class="f" for="sBg">Background</label><select id="sBg"><option value="cal">Photos for the Islamic month</option><option value="scene">Painted scene for the Islamic month</option><option value="plain">Plain colour</option></select>
     <div class="g2">
       <div id="rotBox"><label class="f" for="sRot">Change photo</label><select id="sRot"><option value="0">Never (first photo only)</option><option value="5">Every 5 minutes</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option><option value="180">Every 3 hours</option><option value="1440">Once a day</option></select></div>
       <div id="mixBox"><label class="f" for="sMix">Mix of photos</label><select id="sMix"><option value="1:0">Only this month's photos</option><option value="2:1">Mostly this month (2 month, 1 nature)</option><option value="1:1">Half and half</option><option value="1:2">Mostly nature (1 month, 2 nature)</option><option value="1:3">More nature (1 month, 3 nature)</option></select></div>
-      <div><label class="f" for="sOp">Box transparency: <span id="sOpV"></span></label><input type="range" id="sOp" min="0" max="90" step="5"></div>
     </div>
-    <label class="f">Times to show on the clock</label>
+    <label class="f">Times on the clock</label>
     <div class="tsel" id="sShow"></div>
-    <div class="btns"><button class="btn pri" data-open="gallery"><i data-i="image"></i>See all month backgrounds</button></div>
-    <label class="f" for="pMonth">Add a photo for</label>
-    <div class="g2"><select id="pMonth"></select><input type="file" id="pFile" accept="image/*" aria-label="Choose photo"></div>
-    <div class="btns"><button class="btn" id="pDel"><i data-i="trash"></i>Remove photo for this month</button></div>
-    <div class="msg" id="pMsg"></div>
+    <div class="btns"><button class="btn pri" data-open="gallery"><i data-i="image"></i>Manage backgrounds</button></div>
   </details></fieldset>
   <fieldset class="sx"><details class="dd"><summary><span class="ddh"><i data-i="grid"></i><span>Widgets</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted">Arrange, resize and choose what's on the clock</span></summary>
-    <p class="muted">Tap Edit layout, then drag a widget to move it and pull a corner to resize it. The text resizes to fit. Landscape and portrait each keep their own layout.</p>
+    <p class="muted">Tap Edit layout, then drag to move and pull a corner to resize.</p>
     <label class="f">Show on the clock</label><div class="tsel" id="wgList"></div>
     <div class="btns"><button class="btn pri" id="wgEdit"><i data-i="move"></i>Edit layout</button><button class="btn" id="wgReset">Reset layout</button></div>
   </details></fieldset>
-  <fieldset class="sx"><details class="dd"><summary><span class="ddh"><i data-i="pin"></i><span>Location</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted" id="locSub"></span></summary>
+  <fieldset class="sx"><details class="dd"><summary><span class="ddh"><i data-i="pin"></i><span>Location &amp; weather</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted" id="locSub"></span></summary>
     <div class="muted" id="ttState"></div>
     <label class="f" for="sCity">City</label><select id="sCity"></select>
     <div id="custom" hidden><div class="g3">
@@ -325,19 +333,24 @@ a{color:var(--tile)}
       <div><label class="f" for="sLng">Longitude</label><input type="number" id="sLng" step="0.0001"></div>
       <div><label class="f" for="sTz">Time zone</label><input type="text" id="sTz" placeholder="America/Toronto"></div>
     </div></div>
+    <div class="g2">
+      <div><label class="f" for="sWx">Weather units</label><select id="sWx"><option value="c">°C</option><option value="f">°F</option></select></div>
+      <div><label class="f" for="sWxFl">Feels-like temperature</label><select id="sWxFl"><option value="1">Show</option><option value="0">Hide</option></select></div>
+      <div><label class="f" for="sWxH">Next hours shown</label><select id="sWxH"></select></div>
+      <div><label class="f" for="sWxD">Next days shown</label><select id="sWxD"></select></div>
+      <div><label class="f" for="sWxA">Weather alert icon</label><select id="sWxA"><option value="1">Show</option><option value="0">Hide</option></select></div>
+    </div>
     <div class="subdd" id="ttBox"><details class="dd"><summary><span class="ddh"><i data-i="table"></i><span>Custom timetable</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted" id="ttSub"></span></summary>
-      <p class="muted">Use your own prayer times. Paste a full year's timetable, one day per line, with the columns in this order:</p>
-      <div class="cols"><span>Date</span><span>Imsāk</span><span>Fajr</span><span>Sunrise</span><span>Ẓuhr</span><span>Sunset</span><span>Maghrib</span></div>
-      <p class="muted">Write the date like "Jan 1" and times like "6:04", with a space or a tab between each one, as in the example in the box below. A Midnight column at the end is fine too. A year view copied from <a href="https://time.masumeen.org/">time.masumeen.org</a> is already in this order. Saving switches the clock to "Custom timetable" under City, and you can switch back any time.</p>
+      <p class="muted">Paste one day per line: the date, then Fajr, Ẓuhr and Maghrib, like "Jan 1 6:09 12:24 5:12". Imsāk, sunrise, sunset and midnight are worked out for you. A year copied from <a href="https://time.masumeen.org/">time.masumeen.org</a> works too.</p>
       <div class="g2"><div><label class="f" for="ttYear">Year of the table</label><input type="number" id="ttYear"></div><div></div></div>
-      <label class="f" for="ttText">Pasted table</label><textarea id="ttText" placeholder="Jan 1   6:04   6:09   7:51   12:24   4:52   5:12"></textarea>
+      <label class="f" for="ttText">Pasted table</label><textarea id="ttText" placeholder="Jan 1   6:09   12:24   5:12"></textarea>
       <div class="btns"><button class="btn pri" id="ttSave"><i data-i="check"></i>Save and use custom timetable</button></div>
       <div class="msg" id="ttMsg"></div>
       <div id="ttYears"></div>
     </details></div>
   </details></fieldset>
   <fieldset class="sx" id="camSec" hidden><details class="dd"><summary><span class="ddh"><i data-i="camera"></i><span>Camera</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted" id="camSub">Live view of your Reolink camera</span></summary>
-    <p class="muted">The live view works when this tablet is on the same Wi‑Fi as the camera. In the Reolink app, turn on RTSP for the camera first: open the camera's settings, then Network (or Advanced) → Server or Port settings → RTSP. The camera's address (for example 192.168.1.50) is shown on its Network or Device info page.</p>
+    <p class="muted">Works on the same Wi‑Fi as the camera. In the Reolink app, turn on RTSP and HTTP (or HTTPS) in the camera's port settings.</p>
     <div class="g2">
       <div><label class="f" for="cIp">Camera address</label><input type="text" id="cIp" placeholder="192.168.1.50" inputmode="decimal" autocomplete="off"></div>
       <div><label class="f" for="cQ">Picture</label><select id="cQ"><option value="sub">Smooth (recommended)</option><option value="main">Sharpest</option></select></div>
@@ -347,25 +360,21 @@ a{color:var(--tile)}
     <div class="btns"><button class="btn pri" id="cSave"><i data-i="check"></i>Save camera</button><button class="btn" id="cOpen"><i data-i="camera"></i>Open camera</button><button class="btn" id="cReo">Open Reolink app</button></div>
     <div class="msg" id="cMsg"></div>
     <label class="f" style="margin-top:14px">When someone comes to the camera</label>
-    <p class="muted" style="margin:0 0 8px">The clock turns on and shows the camera full screen, then goes back to the clock once nobody has been seen for a while. Tap the picture to keep it open. This uses the camera's own detection, so in the Reolink app also turn on HTTP or HTTPS for the camera (same page as RTSP). Person and car detection use the camera's own smart detection; cameras without it use movement instead.</p>
+    <p class="muted" style="margin:0 0 8px">Shows the camera full screen, then goes back to the clock once they leave. Tap the picture to keep it open. Detection areas are set in the Reolink app.</p>
     <div class="g2">
       <div><label class="f" for="cW">Show the camera full screen</label><select id="cW"><option value="off">Off</option><option value="person">When it sees a person</option><option value="vehicle">When it sees a car</option><option value="both">When it sees a person or a car</option><option value="motion">When it sees any movement</option></select></div>
       <div><label class="f" for="cH">Go back to the clock</label><select id="cH"><option value="10">10 seconds after they leave</option><option value="20">20 seconds after they leave</option><option value="30">30 seconds after they leave</option><option value="60">1 minute after they leave</option></select></div>
     </div>
-    <div id="lookBox"><label class="f" style="margin-top:14px">Around the full-screen camera picture</label>
-    <p class="muted" style="margin:0 0 8px">The clock shows blurred and darkened behind the camera picture.</p>
+    <div id="lookBox"><label class="f" style="margin-top:14px">Behind the full-screen camera</label>
     <div class="g2">
       <div><label class="f" for="cBlur">Blur</label><select id="cBlur"><option value="0">None</option><option value="1">Light</option><option value="2">Medium</option><option value="3">Strong</option></select></div>
       <div><label class="f" for="cDark">Darkness</label><div class="vol"><input type="range" id="cDark" min="0" max="90" step="5" aria-label="Darkness behind the camera"><output id="cDarkO"></output></div></div>
     </div>
     <div class="actions"><button class="btn" id="cLookTry"><i data-i="camera"></i>See how it looks</button></div></div>
-    <div id="zoneBox"><label class="f" style="margin-top:12px">Where to look</label>
-    <p class="muted" style="margin:0 0 8px">Choose the part of the picture that counts, for example your driveway and front door, so people and cars passing on the road or sidewalk don't turn the clock on. The camera still decides whether it's a person or a car; the clock only checks where.</p>
-    <div class="actions"><button class="btn" id="zoneEdit"><i data-i="grid"></i>Choose the area</button><span class="muted" id="zoneSum"></span></div></div>
     <div id="cWStat"></div>
   </details></fieldset>
-  <fieldset class="sx" id="motSec" hidden><details class="dd"><summary><span class="ddh"><i data-i="eye"></i><span>Motion sensing (experimental)</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted" id="motSub">Wake the screen when someone walks by</span></summary>
-    <p class="muted">Uses the tablet's front camera to notice movement and turn the screen on. Nothing is recorded or sent anywhere; the app only compares tiny low-detail frames on the tablet. It works best with some light in the room.</p>
+  <fieldset class="sx" id="motSec" hidden><details class="dd"><summary><span class="ddh"><i data-i="eye"></i><span>Motion sensing</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted" id="motSub">Wake the screen when someone walks by</span></summary>
+    <p class="muted">Uses the front camera to turn the screen on. Nothing is recorded or sent anywhere.</p>
     <div class="g2">
       <div><label class="f" for="sMot">Wake on movement</label><select id="sMot"><option value="off">Off</option><option value="all">All the time</option><option value="night">From sunset to sunrise</option><option value="custom">Between set times</option></select></div>
       <div><label class="f" for="sMotS">Sensitivity</label><select id="sMotS"><option value="low">Low (big movements)</option><option value="med">Medium</option><option value="high">High (small movements)</option></select></div>
@@ -373,23 +382,19 @@ a{color:var(--tile)}
     </div>
     <div id="motStat"></div>
   </details></fieldset>
-  <fieldset class="sx"><details class="dd"><summary><span class="ddh"><i data-i="monitor"></i><span>Display</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted">Clock format, screen, weather and Hijrī date</span></summary>
+  <fieldset class="sx"><details class="dd"><summary><span class="ddh"><i data-i="monitor"></i><span>Display</span><span class="chev"><i data-i="chev"></i></span></span><span class="muted">Clock, screen and Hijrī date</span></summary>
 
     <div class="g2">
       <div><label class="f" for="sFmt">Clock</label><select id="sFmt"><option value="12">12-hour</option><option value="24">24-hour</option></select></div>
       <div><label class="f" for="sSleep">Sleep when nobody is using it</label><select id="sSleep"><option value="0">Never</option><option value="15">After 15 seconds</option><option value="30">After 30 seconds</option><option value="60">After 1 minute</option><option value="300">After 5 minutes</option></select></div>
       <div><label class="f" for="sAon">Keep the screen on</label><select id="sAon"><option value="none">Only when in use</option><option value="sun">From sunrise to sunset</option><option value="custom">Between set times</option></select></div>
       <div id="aonT" hidden style="grid-column:1/-1"><div class="g2"><div><label class="f" for="sAonA">From</label><input type="time" id="sAonA"></div><div><label class="f" for="sAonB">Until</label><input type="time" id="sAonB"></div></div></div>
-      <div id="slpBox" hidden><label class="f" for="sOff">When the clock sleeps</label><select id="sOff"><option value="off">Turn the screen off</option><option value="dim">Keep it on, dimmed</option></select></div>
       <div><label class="f" for="sNav">Buttons at the bottom</label><select id="sNav"><option value="1">Hidden until I tap the bottom</option><option value="0">Always show</option></select></div>
-      <div><label class="f" for="sWx">Weather units</label><select id="sWx"><option value="c">°C</option><option value="f">°F</option></select></div>
-      <div><label class="f" for="sWxv">Weather shows</label><select id="sWxv"><option value="now">Current conditions only</option><option value="hours">Current and the next 4 hours</option><option value="days">Current and the next 4 days</option><option value="both">Current, next hours and next days</option></select></div>
-      <div><label class="f" for="sAdj">Hijrī date adjustment (only when Jaffari dates are unavailable)</label><select id="sAdj"><option value="-2">−2 days</option><option value="-1">−1 day</option><option value="0">None</option><option value="1">+1 day</option><option value="2">+2 days</option></select></div>
+      <div><label class="f" for="sAdj">Hijrī date adjustment (if Jaffari dates are unavailable)</label><select id="sAdj"><option value="-2">−2 days</option><option value="-1">−1 day</option><option value="0">None</option><option value="1">+1 day</option><option value="2">+2 days</option></select></div>
     </div>
     <div id="alBox" hidden><label class="f">Adhān wake-up</label><div id="alStat"></div></div>
     </details></fieldset>
   <p class="muted" style="margin:18px 0 0;padding-top:14px;border-top:1px solid var(--line)">Ṣalāh timings for the GTA from time.masumeen.org · Hijrī dates and occasions from jaffari.org</p>
-  <details class="credits"><summary class="muted">Photo credits</summary><ul id="photoCredits"></ul></details>
   <p class="muted" id="ver" style="margin-top:6px"></p>
 </div></div>
 
@@ -417,23 +422,15 @@ body.adhan .bg::after{opacity:.35}
 </style>
 <div class="play" id="play" role="alertdialog" aria-labelledby="plT"><div class="pop"><div class="ar" id="plA"></div><h2 id="plT"></h2><button id="plStop"><i data-i="stop"></i>Stop</button></div></div>
 <div id="ytBox" aria-hidden="true"></div>
-<div class="zoneEd" id="zoneEd" hidden role="dialog" aria-modal="true" aria-labelledby="zoneT">
-  <div class="zoneIn">
-    <h2 id="zoneT">Where to look</h2>
-    <p class="muted">Tap or drag over the squares to choose the area. Highlighted squares are watched; a person or car seen anywhere else is ignored.</p>
-    <div class="zoneStage" id="zoneStage"><img id="zoneImg" alt="Camera picture"><div class="zoneGrid" id="zoneGrid"></div><div class="zoneMsg" id="zoneMsg">Getting a picture from the camera…</div></div>
-    <div class="actions"><button class="btn" id="zoneAll">Watch everything</button><button class="btn" id="zoneNone">Clear</button><button class="btn" id="zoneSnap">New picture</button><span style="flex:1"></span><button class="btn" id="zoneCancel">Cancel</button><button class="btn pri" id="zoneSave">Save</button></div>
-  </div>
-</div>
 <div class="toast" id="toast" role="status"></div>
 <div class="sleep" id="sleep" aria-hidden="true"></div>
 
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
-const APP_VERSION='1.34';
+const APP_VERSION='1.37';
 /* the date this page was last changed on the server (GitHub Pages reports it), never earlier than the date written here */
-const APP_UPDATED=(()=>{const base=new Date(2026,11,22),lm=new Date(document.lastModified),d=location.protocol.startsWith('http')&&!isNaN(lm)&&lm>base&&lm<=new Date()?lm:base;return d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})})();
+const APP_UPDATED=(()=>{const base=new Date(2026,11,23),lm=new Date(document.lastModified),d=location.protocol.startsWith('http')&&!isNaN(lm)&&lm>base&&lm<=new Date()?lm:base;return d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})})();
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const I={schedule:'M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5M16 2v4M8 2v4M3 10h5M17.5 17.5 16 16.3V14M22 16a6 6 0 1 1-12 0 6 6 0 0 1 12 0z',moon:'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9zM19 2v4M21 4h-4',sliders:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',move:'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3',eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',camera:'M16 10l5.2-3.5a.5.5 0 0 1 .8.4v10.2a.5.5 0 0 1-.8.4L16 14M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z',expand:'M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3',bell:'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',clock:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',music:'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',palette:'M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.5 3.3A1.7 1.7 0 0 1 12 22zM7.5 10.5h.01M12 7.5h.01M16.5 10.5h.01',pin:'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',table:'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18',monitor:'M2 3h20v14H2zM8 21h8M12 17v4',image:'M3 3h18v18H3zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21',play:'M7 4l13 8-13 8z',stop:'M6 6h12v12H6z',trash:'M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2',plus:'M12 5v14M5 12h14',check:'M20 6 9 17l-5-5',chev:'M6 9l6 6 6-6',rewind:'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',pause:'M6 4h4v16H6zM14 4h4v16h-4z',x:'M18 6 6 18M6 6l12 12'};
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
@@ -480,9 +477,24 @@ const thumbURL=u=>u.replace('bg/','bg/thumbs/'),THUMBFB="if(!this.dataset.t){thi
 const NATURE={'01-8':'c','02-6':'c','03-4':'c','03-5':'c','03-8':'b','04-5':'c','04-7':'b','04-8':'b','04-9':'b','05-1':'b','05-4':'b','05-6':'c','05-8':'c','05-9':'b','05-10':'b','06-1':'c','06-4':'b','06-5':'b','06-6':'b','06-7':'b','06-8':'c','06-9':'b','06-10':'b','07-1':'b','07-6':'c','07-10':'b','08-7':'c','08-8':'c','10-1':'c','10-2':'b','10-3':'c','10-4':'b','10-5':'b','10-7':'c','10-8':'c','10-9':'c','10-10':'c','11-2':'c','11-7':'c','12-5':'b','12-6':'c'};
 const MOURNING=[1,2];
 /* every photo: url, its colours and where to centre it */
-const ALLPICS=(()=>{const a=[];for(let m=1;m<=12;m++)photoList(m).forEach((u,i)=>{const k=String(m).padStart(2,'0')+'-'+(i+1);a.push({k,m,u,pal:PHOTO_PAL[m-1][i],pos:i?'50% 50%':PHOTOS[m-1][1],nat:NATURE[k]||''})});return a})();
-const monthPics=m=>ALLPICS.filter(p=>p.m===m&&!p.nat);
-const naturePics=m=>ALLPICS.filter(p=>p.nat&&(!MOURNING.includes(m)||p.nat==='c'));
+/* light or dark mode for each photo with "Match the background", from how bright the top of the photo is (d = dark, l = light), in month-photo order */
+const DEF_TH='dddldddldddllddlldddlllddllddlldlldldldlllddldlldllldlllddlllldldldlllldddllddlldddlldddddddlldddlddddldlddlldllldlllddl';
+/* a hue (and how colourful) → the 13 clock colours [dark, light], the same recipe as the built-in photos */
+const hx=(h,s,l)=>{h=((h%360)+360)%360;s=Math.min(100,s)/100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1));return'#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('')};
+function palFrom(h1,h2,h3,sk=1){const q=v=>v*sk;return[[hx(h1,q(40),9),hx(h1,q(37),13),hx(h1,q(30),94),hx(h1,q(15),74),hx(h2,q(65),64),hx(h3,q(60),70),hx(h1,q(36),25),hx(h1,q(40),18),hx(h1,q(45),5),hx(h1,q(45),15),hx(h1,q(45),4),'#d9a648',hx(h2,q(90),82)].join(' '),[hx(h1,q(30),95),hx(h1,q(40),99),hx(h1,q(45),12),hx(h1,q(13),38),hx(h2,q(65),36),hx(h3,q(55),42),hx(h1,q(30),84),hx(h1,q(40),92),hx(h2,q(40),86),hx(h1,q(30),95),hx(h1,q(35),28),'#c9963a',hx(h2,q(90),88)].join(' ')]}
+function rgbHSL(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn;if(!d)return[0,0,l];const s=d/(1-Math.abs(2*l-1));let h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;return[(h*60+360)%360,s,l]}
+const hexHSL=c=>rgbHSL(parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16));
+/* colours chosen with the colour picker: one colour sets the whole palette */
+const palPick=c=>{const[h,sa]=hexHSL(c);return palFrom(h,h,h+40,Math.max(.15,Math.min(1,sa/.45)))};
+/* every photo: built-in ones plus the ones added on this device, with the family's changes applied */
+let ALLPICS=[],UPS=[];const UPURL={};
+function buildPics(){const a=[];
+  for(let m=1;m<=12;m++)photoList(m).forEach((u,i)=>{const k=String(m).padStart(2,'0')+'-'+(i+1),n0=NATURE[k]||'';a.push({k,m,u,t:thumbURL(u),pal0:PHOTO_PAL[m-1][i],pos:i?'50% 50%':PHOTOS[m-1][1],n0,th0:DEF_TH[(m-1)*10+i]})});
+  for(const x of UPS)if(UPURL[x.id])a.push({k:'u-'+x.id,m:x.m,u:UPURL[x.id],t:UPURL[x.id],pal0:x.pal,pos:'50% 50%',n0:x.m?'':'b',th0:x.th,up:1});
+  for(const p of a){p.nat=p.n0&&(S.natOv[p.k]||p.n0);p.hid=S.hide.includes(p.k);p.th=S.pth[p.k]||p.th0;p.pal=S.pcol[p.k]?palPick(S.pcol[p.k]):p.pal0}
+  ALLPICS=a}
+const monthPics=m=>ALLPICS.filter(p=>p.m===m&&!p.nat&&!p.hid);
+const naturePics=m=>ALLPICS.filter(p=>p.nat&&!p.hid&&(!MOURNING.includes(m)||p.nat==='c'));
 /* a fixed shuffle of 0..n-1 for a given seed, so every screen shows the same order and nothing repeats until all have been shown */
 function shuffled(n,seed){const a=[...Array(n).keys()];let x=(seed*2654435761+12345)>>>0;for(let i=n-1;i>0;i--){x=(x*1664525+1013904223)>>>0;const j=x%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
 /* the order for round cyc; if it would start with the photo the last round ended on, swap the first two */
@@ -491,15 +503,14 @@ function pick(pool,idx,seed){const n=pool.length;if(!n)return null;if(n<=2)retur
 /* which photo is on screen now */
 function curPic(m){
   const mp=monthPics(m),np=naturePics(m),r=+S.rot||0;
-  if(!r||!mp.length&&!np.length)return mp[0]||ALLPICS.find(p=>p.m===m);
+  if(!r||!mp.length&&!np.length)return mp[0]||np[0]||ALLPICS.find(p=>p.m===m);
   let step;if(r>=1440){const d=new Date(),o=d.getTimezoneOffset()*6e4;step=Math.floor((d.getTime()-o)/864e5)}else step=Math.floor(Date.now()/(r*6e4));
   const [a,b]=(S.mix||'1:2').split(':').map(Number),len=a+b,cycle=Math.floor(step/len),pos=step%len;
   if(!b||!np.length)return pick(mp,step,m);
   if(!a||!mp.length)return pick(np,step,99);
   return pos<a?pick(mp,cycle*a+pos,m):pick(np,cycle*b+(pos-a),99);
 }
-function rotIdx(m){const n=m?PHOTO_N[m-1]:5,r=+S.rot||0;if(!r)return 0;if(r>=1440){const d=new Date(),o=d.getTimezoneOffset()*6e4;return Math.floor((d.getTime()-o)/864e5)%n}return Math.floor(Date.now()/(r*6e4))%n}
-function applyGlass(){document.documentElement.style.setProperty('--ga',(100-(S.tr==null?45:S.tr))+'%')}
+function applyGlass(){const st=document.documentElement.style;st.setProperty('--ga',(100-(S.tr==null?45:S.tr))+'%');st.setProperty('--wr',(S.wr==null?20:S.wr)+'px');st.setProperty('--wb',(S.wb==null?12:S.wb)+'px')}
 function showPhoto(bg,url,pos){
   if(!bg.classList.contains('photo')||!bg.querySelector('img')){bg.className='bg photo';bg.innerHTML=''}
   const im=new Image();im.alt='';im.className='fade';im.style.objectPosition=pos||'50% 50%';
@@ -513,8 +524,12 @@ let devTz='America/Toronto';try{devTz=Intl.DateTimeFormat().resolvedOptions().ti
 const S=Object.assign({city:'Brampton NW',lat:43.745,lng:-79.8,tz:'America/Toronto',fmt:'12',adj:0,az:{imsak:false,fajr:true,dhuhr:true,maghrib:true},snd:'chime',sleep:30,scr:'off',wxv:'hours',mot:'off',motS:'med',motA:'21:00',motB:'07:00',rot:60,tr:45,aon:'none',aonA:'07:00',aonB:'22:00',wx:'c',navh:true,camW:'off',camH:20,camZ:'',camBlur:2,camDark:40,mix:'1:2',azv:{imsak:100,fajr:100,dhuhr:100,maghrib:100},show:['imsak','fajr','dhuhr','maghrib'],mode:'auto',theme:'month',bgm:'scene',
   sched:[{id:'ahd',name:'Duʿāʾ ʿAhd',rec:'',mode:'fajr',off:10,time:'06:30',days:[0,1,2,3,4,5,6],on:true}]},store.get('settings2',{}));
 if(!S.v3){S.bgm='cal';S.v3=1}
+S.natOv=S.natOv||{};S.hide=S.hide||[];S.pth=S.pth||{};S.pcol=S.pcol||{};if(S.wr==null)S.wr=20;if(S.wb==null)S.wb=12;if(S.wxFl==null)S.wxFl=1;if(S.wxA==null)S.wxA=1;
+if(S.wxh==null){const v=S.wxv||'hours';S.wxh=v==='hours'||v==='both'?4:0;S.wxd=v==='days'||v==='both'?4:0}
+S.scr='off';S.camZ='';
 S.azv=Object.assign({imsak:100,fajr:100,dhuhr:100,maghrib:100},S.azv||{});S.sched.forEach(s=>{if(s.vol==null)s.vol=100});
 const save=()=>{store.set('settings2',S);setTimeout(()=>{try{pushAlarms()}catch(e){}},0)};
+UPS=store.get('ups',[]);buildPics();
 let RECS=store.get('recs',[]),TABLES=store.get('tables2',null);if(!TABLES){TABLES={bramptonnw:store.get('tables',{})}}if(!TABLES.custom){TABLES.custom={};for(const k in TABLES)if(k!=='custom')for(const y in TABLES[k])TABLES.custom[y]=Object.assign(TABLES.custom[y]||{},TABLES[k][y]);}store.set('tables2',TABLES)
 const loc=()=>{const c=CITIES.find(c=>c[0]===S.city);return c?{name:c[0],lat:c[1],lng:c[2],tz:c[3],table:c[4]}:{name:'Custom location',lat:+S.lat,lng:+S.lng,tz:S.tz||devTz}};
 
@@ -605,17 +620,19 @@ const urls={};async function recURL(id){const r=RECS.find(x=>x.id===id);if(r&&r.
 
 /* ---- theme + background ---- */
 const mq=matchMedia('(prefers-color-scheme: dark)');
-const isDark=()=>S.mode==='dark'||(S.mode==='auto'&&(document.documentElement.dataset.theme?document.documentElement.dataset.theme==='dark':mq.matches));
+const devDark=()=>document.documentElement.dataset.theme?document.documentElement.dataset.theme==='dark':mq.matches;
+/* Follow device: the tablet app tells the page (Android's own setting); a browser uses prefers-color-scheme. Match the background: each photo has its own mode. */
+const isDark=()=>{if(S.mode==='dark')return true;if(S.mode==='light')return false;if(S.mode==='bg'){const p=S._pic||(S.bgm==='cal'?curPic(S._m||1):null);if(p)return p.th==='d'}return devDark()};
+window.mihrabNight=n=>{const v=n?'dark':'light';if(document.documentElement.dataset.theme!==v)document.documentElement.dataset.theme=v};
 let bgURL=null,bgKey='';
 async function applyTheme(){
   const m=S._m||1,dk=isDark(),th=THEMES[S.theme==='month'?MONTHLY[m-1][0]:S.theme]||THEMES.tile,st=document.documentElement.style;
   /* "Match the background": with the photo backgrounds, take the colours from the photo on screen */
-  const cp=S.bgm==='cal'?(S._pic||curPic(m)):null,pal=S.theme==='month'&&cp?P(cp.pal[dk?0:1]):th[dk?'dark':'light'];
+  const cp=S._pic||(S.bgm==='cal'?curPic(m):null),pal=S.theme==='month'&&cp?P(cp.pal[dk?0:1]):th[dk?'dark':'light'];
   for(const k of K)st.setProperty('--'+k,pal[k]);st.setProperty('--stars',dk?'.85':'0');st.colorScheme=dk?'dark':'light';
   const bg=$('#bg');let key=S.bgm+m;
-  if(S.bgm==='photo'){const b=(await iget('bg-'+m))||(await iget('bg-0'));if(b){key+='p'+b.size;if(key!==bgKey){if(bgURL)URL.revokeObjectURL(bgURL);bgURL=URL.createObjectURL(b);bg.className='bg photo';bg.innerHTML=`<img alt="" src="${bgURL}">`}bgKey=key;return}}
   if(S.bgm==='plain'){bg.className='bg plain';bg.innerHTML='';bgKey=key;return}
-  if(S.bgm==='cal'||S.bgm==='photo'){const p=cp||curPic(m);key+='r'+p.k;if(key!==bgKey||!bg.querySelector('img'))showPhoto(bg,p.u,p.pos);bgKey=key;return}
+  if(cp){const p=cp;key+='r'+p.k;if(key!==bgKey||!bg.querySelector('img'))showPhoto(bg,p.u,p.pos);bgKey=key;return}
   bg.className='bg';bg.innerHTML=scene(MONTHLY[m-1][1],pal,dk);bgKey=key;
 }
 mq.addEventListener('change',applyTheme);
@@ -629,7 +646,7 @@ function recompute(now){
   const[y2,m2,d2]=ymd(new Date(Date.UTC(y,m-1,d)+36e5*36),L.tz);TT=dayTimes(y2,m2,d2,L);
   dayKey=`${y}-${m}-${d}`;
   for(const k in fired)if(!k.startsWith(dayKey))delete fired[k];
-  const h=hijri(now,L.tz),pm=/^#month-(\d{1,2})$/.exec(location.hash),pp=/^#pic-(\d\d-\d+)$/.exec(location.hash),pk=pp&&ALLPICS.find(p=>p.k===pp[1]);S._real=h&&h.m||1;S._pic=pk&&S.bgm==='cal'?pk:null;S._m=S._pic&&!S._pic.nat?S._pic.m:pm?Math.min(12,Math.max(1,+pm[1])):S._real;const pv=!!S._pic||pm&&S._m!==S._real;$('#prev').hidden=!pv;if(pv)$('#prevT').textContent=S._pic?(S._pic.nat?'Previewing a nature photo':'Previewing a '+MONTHS[S._pic.m-1]+' photo'):'Previewing the '+MONTHS[S._m-1]+' background';
+  const h=hijri(now,L.tz),pm=/^#month-(\d{1,2})$/.exec(location.hash),pp=/^#pic-([\w-]+)$/.exec(location.hash),pk=pp&&ALLPICS.find(p=>p.k===pp[1]);S._real=h&&h.m||1;S._pic=pk||null;S._m=S._pic&&!S._pic.nat&&S._pic.m?S._pic.m:pm?Math.min(12,Math.max(1,+pm[1])):S._real;const pv=!!S._pic||pm&&S._m!==S._real;$('#prev').hidden=!pv;if(pv)$('#prevT').textContent=S._pic?(S._pic.nat||!S._pic.m?'Previewing a nature photo':'Previewing a '+MONTHS[S._pic.m-1]+' photo'):'Previewing the '+MONTHS[S._m-1]+' background';
   upcoming=[];
   const todayS=ymdStr(now,L.tz);
   if(DATA&&DATA.events&&DATA.events.length){for(const[ds,cls,t]of DATA.events){const i=dnum(ds)-dnum(todayS);if(i<0||i>400)continue;const dt=new Date(now.getTime()+i*864e5),hh=hijri(dt,L.tz);upcoming.push({i,t:styleOcc(t,hh&&hh.m),h:hh,dt,cls});if(upcoming.length>=14)break}}
@@ -653,10 +670,12 @@ function inDays(n){
   const m=Math.max(1,Math.round(n/30));
   return `in about ${m} month${m===1?'':'s'}`;
 }
+const occLab=i=>i===0?'Today':i===1?'Tonight':'Tomorrow night';
 function renderOcc(L){
   const u=upcoming;
-  $('#occ').innerHTML=u.filter(e=>e.i<=1).map(e=>(e.i?'Tomorrow: ':'Today: ')+'<b>'+esc(e.t)+'</b>').join('<br>');fitSoon();
-  $('#olist').innerHTML=u.map(e=>`<li class="${e.i===0?'today':''}"><span class="t">${e.t}</span><span class="d">${hstr(e.h)} · ${new Intl.DateTimeFormat('en-GB',{timeZone:L.tz,weekday:'short',day:'numeric',month:'short',year:'numeric'}).format(e.dt)}</span><span class="c">${e.i===0?'Today':e.i===1?'Tomorrow':inDays(e.i)}</span></li>`).join('')||'<li class="muted">No dates found. This browser may not support the Hijrī calendar.</li>';
+  /* programmes are held the evening before, so the night before is "Tonight" and two days before is "Tomorrow night" */
+  $('#occ').innerHTML=u.filter(e=>e.i<=2).map(e=>occLab(e.i)+': <b>'+esc(e.t)+'</b>').join('<br>');fitSoon();
+  $('#olist').innerHTML=u.map(e=>`<li class="${e.i<=2?'soon':''}"><span class="t">${e.t}</span><span class="d">${hstr(e.h)} · ${new Intl.DateTimeFormat('en-GB',{timeZone:L.tz,weekday:'short',day:'numeric',month:'short',year:'numeric'}).format(e.dt)}</span><span class="c">${e.i<=2?occLab(e.i):inDays(e.i)}</span></li>`).join('')||'<li class="muted">No dates found. This browser may not support the Hijrī calendar.</li>';
 }
 
 /* ---- schedules ---- */
@@ -723,7 +742,7 @@ $('#test').onclick=()=>{unlock();playAdhan('test')};$('#stopT').onclick=()=>{sto
 /* ---- screen sleep ---- */
 const sleepEl=$('#sleep');let idleT=0,wl=null;
 let editing=false;
-const busy=()=>editing||$('#play').classList.contains('open')||!dua.paused||ytOn||!$('#zoneEd').hidden;
+const busy=()=>editing||$('#play').classList.contains('open')||!dua.paused||ytOn;
 function winAt(day,A,B){if(!day||!day.fajr)return null;const L=loc(),[y,m,d]=ymd(new Date(day.fajr.getTime()),L.tz),mins=t=>{const[a,b]=String(t).split(':').map(Number);return a*60+(b||0)};
   let a=mins(A),b=mins(B);if(b<=a)b+=1440;return[zoned(y,m,d,a,L.tz),zoned(y,m,d,b,L.tz)]}
 function pushMotion(){const A=window.MihrabApp;if(!A||!A.setMotion||!T||!TT)return;const mo=S.mot||'off',D=864e5;let win=[];
@@ -762,6 +781,7 @@ const WI={sun:'M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M
  psun:'M12 2v2M4.9 4.9l1.4 1.4M20 12h2M19.1 4.9l-1.4 1.4M15.9 12.7a4 4 0 0 0-5.9-4.1M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6z',pmoon:'M13 16a3 3 0 1 1 0 6H7a5 5 0 1 1 4.9-6zM10.1 9A6 6 0 0 1 16 4a4 4 0 0 0 6 6 6 6 0 0 1-3 5.2',
  cloud:'M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9z',fog:'M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2M16 17H7M17 21H9',
  drizzle:'M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2M8 19v1M8 14v1M16 19v1M16 14v1M12 21v1M12 16v1',rain:'M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2M16 14v6M8 14v6M12 16v6',
+ wind:'M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2M9.6 4.6A2 2 0 1 1 11 8H2M12.6 19.4A2 2 0 1 0 14 16H2',ice:'M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 3.5l3 2 3-2M9 20.5l3-2 3 2',therm:'M14 4v10.5a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0z',alert:'M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01',
  snow:'M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2M8 15h.01M8 19h.01M12 17h.01M12 21h.01M16 15h.01M16 19h.01',storm:'M6 16.3A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 .5 9M13 12l-3 5h4l-3 5'};
 function wxKind(c,day){if(c===0)return[day?'sun':'moon','Clear'];if(c===1)return[day?'sun':'moon','Mainly clear'];if(c===2)return[day?'psun':'pmoon','Partly cloudy'];if(c===3)return['cloud','Cloudy'];if(c===45||c===48)return['fog','Fog'];
   if(c>=51&&c<=55)return['drizzle','Drizzle'];if(c===56||c===57)return['drizzle','Freezing drizzle'];if(c>=61&&c<=65)return['rain','Rain'];if(c===66||c===67)return['rain','Freezing rain'];if(c>=71&&c<=77)return['snow','Snow'];
@@ -770,20 +790,33 @@ const wic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${
 const deg=v=>String(Math.round(v)||0).replace('-','−')+'°';
 let WX=null,wxAt=0,wxKey='';
 async function loadWx(){const L=loc(),u=S.wx==='f'?'fahrenheit':'celsius',key=L.lat+','+L.lng+u;wxKey=key;wxAt=Date.now();
-  try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${L.lat}&longitude=${L.lng}&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=6&timezone=auto&temperature_unit=${u}`);
-    if(!r.ok)return;const j=await r.json();if(key===wxKey&&j.current){WX=j;WX._at=Date.now();renderWx()}}catch(e){}}
+  try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${L.lat}&longitude=${L.lng}&current=temperature_2m,apparent_temperature,weather_code,is_day&hourly=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=9&timezone=auto&temperature_unit=${u}`);
+    if(!r.ok)return;const j=await r.json();if(key===wxKey&&j.current){WX=j;WX._at=Date.now();renderWx()}}catch(e){}
+  loadAlerts(L,key)}
+/* weather alerts for the spot (Environment Canada; nothing shows outside Canada) */
+let WXA=[];
+async function loadAlerts(L,key){if(!S.wxA){WXA=[];return}
+  try{const d=.01,r=await fetch(`https://api.weather.gc.ca/collections/weather-alerts/items?f=json&lang=en&bbox=${L.lng-d},${L.lat-d},${L.lng+d},${L.lat+d}&limit=30`);if(!r.ok)return;const j=await r.json();if(key!==wxKey)return;
+    const now=Date.now(),seen={},rank={warning:3,watch:2,advisory:1,statement:0};
+    WXA=(j.features||[]).map(f=>f.properties||{}).filter(p=>p.alert_name_en&&new Date(p.expiration_datetime||0)>now&&p.status_en!=='ended'&&!seen[p.alert_name_en]&&(seen[p.alert_name_en]=1)).sort((a,b)=>(rank[b.alert_type]||0)-(rank[a.alert_type]||0));renderWx()}catch(e){}}
+/* the icon matches what the alert is about: whichever weather word comes first in its headline */
+function alertKind(p){const t=(p.alert_name_en+' '+String(p.alert_text_en||'').split('\n')[0]).toLowerCase();let best=['alert',1e9];
+  for(const[re,k]of[[/thunder|tornado/,'storm'],[/freezing|\bice\b|icy/,'ice'],[/snow|blizzard|squall/,'snow'],[/rain|flood/,'rain'],[/wind|gust/,'wind'],[/fog/,'fog'],[/heat|humidex/,'therm'],[/cold|frost|chill/,'therm'],[/smoke|air quality/,'fog']]){const m=t.search(re);if(m>=0&&m<best[1])best=[k,m]}
+  return best[0]}
+const capF=t=>t.charAt(0).toUpperCase()+t.slice(1);
 function renderWx(){const box=$('#wx');if(!WX||Date.now()-WX._at>3*36e5){box.hidden=true;return}
   const c=WX.current,[ci,ct]=wxKind(c.weather_code,c.is_day),h=WX.hourly,nowS=c.time.slice(0,13),out=[];
-  for(let i=0;i<h.time.length&&out.length<4;i++)if(h.time[i].slice(0,13)>nowS)out.push(i);
+  for(let i=0;i<h.time.length&&out.length<(+S.wxh||0);i++)if(h.time[i].slice(0,13)>nowS)out.push(i);
   const lab=t=>{const hr=+t.slice(11,13);return S.fmt==='12'?(hr%12||12)+(hr<12?' AM':' PM'):String(hr).padStart(2,'0')+':00'};
-  $('#wxIc').innerHTML=wic(ci);$('#wxT').textContent=deg(c.temperature_2m);$('#wxC').textContent=ct;$('#wxL').textContent=loc().name;
-  const v=S.wxv||'hours',dd=WX.daily;
-  $('#wxH').innerHTML=v==='hours'||v==='both'?out.map(i=>`<div><small>${lab(h.time[i])}</small>${wic(wxKind(h.weather_code[i],h.is_day[i])[0])}<span>${deg(h.temperature_2m[i])}</span></div>`).join(''):'';
-  const today=c.time.slice(0,10),days=dd?dd.time.map((t,i)=>i).filter(i=>dd.time[i]>today).slice(0,v==='both'?5:4):[];
+  $('#wxIc').innerHTML=wic(ci);$('#wxT').textContent=deg(c.temperature_2m);$('#wxC').textContent=ct;$('#wxF').textContent=S.wxFl&&c.apparent_temperature!=null?'Feels like '+deg(c.apparent_temperature):'';
+  const nh=+S.wxh||0,nd=+S.wxd||0,dd=WX.daily;
+  $('#wxH').innerHTML=nh?out.map(i=>`<div><small>${lab(h.time[i])}</small>${wic(wxKind(h.weather_code[i],h.is_day[i])[0])}<span>${deg(h.temperature_2m[i])}</span></div>`).join(''):'';
+  const today=c.time.slice(0,10),days=dd?dd.time.map((t,i)=>i).filter(i=>dd.time[i]>today).slice(0,nd):[];
   const dn=t=>new Date(t+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',timeZone:'UTC'});
-  $('#wxD').innerHTML=(v==='days'||v==='both')&&dd?days.map(i=>`<div><small>${dn(dd.time[i])}</small>${wic(wxKind(dd.weather_code[i],1)[0])}<span>${deg(dd.temperature_2m_max[i])} <span class="lo">${deg(dd.temperature_2m_min[i])}</span></span></div>`).join(''):'';
+  $('#wxD').innerHTML=nd&&dd?days.map(i=>`<div><small>${dn(dd.time[i])}</small>${wic(wxKind(dd.weather_code[i],1)[0])}<span>${deg(dd.temperature_2m_max[i])} <span class="lo">${deg(dd.temperature_2m_min[i])}</span></span></div>`).join(''):'';
   /* current + days on one line, unless both rows are wanted */
-  const row=$('#wx .wxRow');if(v==='days'){row.appendChild($('#wxD'))}else{$('#wx .wxIn').appendChild($('#wxD'))}
+  const row=$('#wx .wxRow');if(!nh&&nd){row.appendChild($('#wxD'))}else{$('#wx .wxIn').appendChild($('#wxD'))}
+  const al=S.wxA&&WXA[0],ab=$('#wxAl');ab.hidden=!al;box.classList.toggle('hasAl',!!al);if(al){ab.innerHTML=wic(alertKind(al));ab.className='wxAl'+(al.alert_type==='warning'?' warn':al.alert_type==='watch'?' watch':'');ab.setAttribute('aria-label',capF(al.alert_name_en))}
   box.hidden=false;fitSoon()}
 function tick(){
   const now=new Date(),L=loc(),[y,m,d]=ymd(now,L.tz);
@@ -795,14 +828,22 @@ function tick(){
   for(const k of ROWS.map(r=>r[0])){const key=dayKey+k,dt=now-T[k];if(S.az[k]&&dt>=0&&dt<9e4&&!fired[key]){fired[key]=1;store.set('fired',fired);playAdhan(k);renderList(now)}}
   for(const sc of S.sched){if(!sc.on||!sc.rec||!sc.days.includes(wday(now,L.tz)))continue;const key=dayKey+'s'+sc.id,dt=now-schedAt(sc,T,y,m,d,L.tz);if(dt>=0&&dt<9e4&&!fired[key]){fired[key]=1;store.set('fired',fired);playRec(sc.rec,sc.name,sc.vol)}}
   syncCam();
-  if(now.getSeconds()===0){renderList(now);if(S.bgm==='cal'||S.bgm==='photo')applyTheme();if(sleepEl.classList.contains('on')&&inAlwaysOn(now))wake()}
+  if(now.getSeconds()===0){renderList(now);{const A=window.MihrabApp;if(A&&A.night)try{window.mihrabNight(A.night())}catch(e){}}if(S.bgm==='cal'||S.bgm==='photo')applyTheme();if(sleepEl.classList.contains('on')&&inAlwaysOn(now))wake()}
   if($('#wx').classList.contains('on')){const L2=loc(),k2=L2.lat+','+L2.lng+(S.wx==='f'?'fahrenheit':'celsius');if(k2!==wxKey||Date.now()-wxAt>9e5)loadWx()}
   renderWx();
 }
 
 /* ---- panels ---- */
 let lastFocus=null;
-const openP=id=>{lastFocus=document.activeElement;$('#'+id).classList.add('open');$('#'+id+' .x').focus()};
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+function ddSet(d,open,anim=true){if(d.open===open&&!d._a)return;const h0=d.offsetHeight,s=d.querySelector(':scope>summary');if(d._a){d._a.cancel();d._a=null}
+  if(!anim||RM.matches){d.classList.remove('closing');d.open=open;return}
+  if(open)d.open=true;d.classList.toggle('closing',!open);const h1=open?d.offsetHeight:s.offsetHeight;d.style.overflow='hidden';
+  const a=d.animate({height:[h0+'px',h1+'px']},{duration:300,easing:'cubic-bezier(.2,.7,.25,1)'});d._a=a;
+  a.onfinish=()=>{d._a=null;d.style.overflow='';if(!open){d.open=false;d.classList.remove('closing')}}}
+document.addEventListener('click',e=>{const sm=e.target.closest('details.dd>summary');if(!sm)return;e.preventDefault();const d=sm.parentNode,open=!d.open||d.classList.contains('closing');
+  if(open){const sh=d.closest('.sheet')||document;sh.querySelectorAll('details.dd[open]').forEach(o=>{if(o!==d&&!o.contains(d))ddSet(o,false)})}ddSet(d,open)});
+const openP=id=>{lastFocus=document.activeElement;$$('#'+id+' details.dd[open]').forEach(d=>ddSet(d,false,false));$('#'+id).classList.add('open');$('#'+id+' .x').focus()};
 const closeP=()=>{$$('.sheet.open').forEach(s=>s.classList.remove('open'));if(lastFocus&&!(S.navh&&lastFocus.closest&&lastFocus.closest('#nav')))lastFocus.focus();else if(lastFocus&&lastFocus.blur)lastFocus.blur();if(document.body.classList.contains('navon'))armNav()};
 $$('[data-open]').forEach(b=>b.onclick=()=>openP(b.dataset.open));
 $$('[data-close]').forEach(b=>b.onclick=closeP);
@@ -878,8 +919,10 @@ function parseTable(txt){
     let m=line.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2})\b(?!:)/i),mo,dd;
     if(m){mo=MO.indexOf(m[1].toLowerCase())+1;dd=+m[2]}else{m=line.match(/\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/i);if(!m)continue;mo=MO.indexOf(m[2].toLowerCase())+1;dd=+m[1]}
     const t=[...line.slice(line.indexOf(m[0])+m[0].length).matchAll(/\b(\d{1,2}):(\d{2})\b/g)].map(x=>[+x[1],+x[2]]);
-    const ks=t.length>=6?TK.slice(0,Math.min(7,t.length)):t.length===4?['imsak','fajr','dhuhr','maghrib']:null;if(!ks)continue;
+    const ks=t.length>=6?TK.slice(0,Math.min(7,t.length)):t.length===5?['fajr','sunrise','dhuhr','sunset','maghrib']:t.length===4?['imsak','fajr','dhuhr','maghrib']:t.length===3?['fajr','dhuhr','maghrib']:null;if(!ks)continue;
     const v=ks.map((k,j)=>{let[h,mi]=t[j];if(k==='dhuhr'&&h<11)h+=12;if((k==='sunset'||k==='maghrib')&&h<12)h+=12;if(k==='midnight')h=h===12?24:h<6?h+24:h<12?h+12:h;return h*60+mi});
+    /* Imsāk is always 5 minutes before Fajr; sunrise, sunset and midnight are worked out when missing */
+    if(t.length===3||t.length===5)v.unshift(v[0]-5);
     out[mo+'-'+dd]=v;n++;
   }
   return{out,n};
@@ -906,69 +949,117 @@ $('#ttSave').onclick=()=>{const y=+$('#ttYear').value,{out,n}=parseTable($('#ttT
   $('#ttText').value='';recompute(new Date());tick();renderTT()};
 $('#ttYears').addEventListener('click',e=>{const y=((e.target.closest('button')||{}).dataset||{}).ty;if(y){if(TABLES.custom)delete TABLES.custom[y];store.set('tables2',TABLES);recompute(new Date());tick();renderTT()}});
 
-/* ---- gallery ---- */
+/* ---- Manage backgrounds ---- */
 const SCN={karbala:'Shrines of Karbalāʾ',madinah:'Green dome of Madīnah',mashhad:'Golden dome of Mashhad',kaabah:'The Kaʿbah in Ḥajj season',lanterns:'Lanterns and crescent',skyline:'Domes and minarets'};
-/* gallery view: 0 = all months, 1-12 = that month's photos, 13 = nature photos */
-let galView=0;
-const picName=p=>p.nat?'Nature photo':MONTHS[p.m-1];
+/* view: 0 = all months, 1-12 = that month's photos, 13 = nature photos; galPic = one photo's settings */
+let galView=0,galPic='',galDel='';
+const catPics=v=>v===13?ALLPICS.filter(p=>p.nat):ALLPICS.filter(p=>p.m===v&&!p.nat);
+const catName=v=>v===13?'Nature photos':MONTHS[v-1];
+const picTh=p=>`<img alt="" ${p.up?'':`onerror="${THUMBFB}"`} src="${p.t}" style="object-position:${p.pos}">`;
+function refreshPics(){buildPics();bgKey='';applyTheme();save()}
 async function renderGal(){
-  const dk=isDark(),hp=/^#pic-(\d\d-\d+)$/.exec(location.hash),cur=+((/^#month-(\d+)$/.exec(location.hash)||[])[1]||S._m),curPicK=hp?hp[1]:'';
-  const cal=S.bgm==='cal';
-  $('#galIntro').hidden=!!galView;
-  if(cal&&galView){
-    const list=galView===13?ALLPICS.filter(p=>p.nat):monthPics(galView);
-    const title=galView===13?'Nature photos, all year':MONTHS[galView-1];
-    const note=galView===13?'These are mixed in with every month\'s own photos (Settings › Look › Mix of photos). Muḥarram and Ṣafar use only the calm ones, marked with a moon. Tap one to preview it on the clock.':'Tap a photo to preview it on the clock.';
-    $('#gal').innerHTML=`<div class="galHead"><button class="btn" id="galBack">${ic('chev')}All months</button><h3>${esc(title)}</h3></div><p class="muted galNote">${note}</p>`
-      +list.map(p=>`<button data-pic="${p.k}" class="pic${p.k===curPicK?' cur':''}"><span class="th"><img alt="" onerror="${THUMBFB}" src="${thumbURL(p.u)}" style="object-position:${p.pos}">${p.nat==='c'?'<i class="moon">☾</i>':''}</span></button>`).join('');
+  const dk=isDark(),home=!galView;
+  $('#galHome').hidden=!home;$('#galCred').hidden=!home;
+  if(galPic){const p=ALLPICS.find(x=>x.k===galPic);if(p)return renderPic(p);galPic=''}
+  if(galView){
+    const list=catPics(galView),nat=galView===13;
+    const note=nat?'Mixed in with every month\'s photos. Muḥarram and Ṣafar only use the calm ones (☾).':'Tap a photo to change it or preview it.';
+    $('#gal').innerHTML=`<div class="galHead"><button class="btn" id="galBack">${ic('chev')}All months</button><h3>${esc(catName(galView))}</h3>${!nat&&S.bgm==='scene'?`<button class="btn" data-scn="${galView}">${ic('play')}Preview painted scene</button>`:''}</div><p class="muted galNote">${note}</p>`
+      +`<button class="pic add" id="galAdd"><span class="th">${ic('plus')}Add a photo</span></button>`
+      +list.map(p=>`<button data-pk="${p.k}" class="pic${p.hid?' hid':''}"><span class="th">${picTh(p)}${p.nat==='c'?'<i class="moon">☾</i>':''}${p.hid?'<span class="tag">Hidden</span>':p.up?'<span class="tag">Added</span>':''}</span></button>`).join('');
     return}
-  $('#gal').innerHTML=MONTHS.map((n,i)=>{const[th,sc]=MONTHLY[i],t=S.theme==='month'?th:S.theme,pal=(THEMES[t]||THEMES.tile)[dk?'dark':'light'];const ph=S.bgm==='cal'||S.bgm==='photo';const cnt=cal?monthPics(i+1).length:0;return`<button data-gm="${i+1}" class="${i+1===cur&&!curPicK?'cur':''}"><span class="th" id="gth${i+1}">${ph?(()=>{const f=cal&&monthPics(i+1)[0],u=f?f.u:photoURL(i+1),ps=f?f.pos:PHOTOS[i][1];return`<img alt="" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('/bg/','/')}" src="${u}" style="object-position:${ps}">`})():scene(sc,pal,dk,'g'+(i+1))}</span><span class="cap"><b>${n}</b>${cal?`<span>${cnt} photo${cnt===1?'':'s'}</span>`:`<span id="gcap${i+1}">${ph?PHOTOS[i][0]:SCN[sc]}</span>`}</span></button>`}).join('')
-    +(cal?(()=>{const np=ALLPICS.filter(p=>p.nat);return`<button data-gm="13"><span class="th"><img alt="" onerror="${THUMBFB}" src="${thumbURL(np[0].u)}"></span><span class="cap"><b>Nature photos</b><span>${np.length} photos, all year</span></span></button>`})():'');
-  if(S.bgm==='photo')for(let m=1;m<=12;m++){const b=await iget('bg-'+m);if(b){$('#gth'+m).innerHTML=`<img alt="" src="${URL.createObjectURL(b)}">`;$('#gcap'+m).textContent='Your photo'}}
+  $('#gal').innerHTML=MONTHS.map((n,i)=>{const f=monthPics(i+1)[0],cnt=catPics(i+1).filter(p=>!p.hid).length;
+    const th=S.bgm==='scene'?scene(MONTHLY[i][1],(THEMES[S.theme==='month'?MONTHLY[i][0]:S.theme]||THEMES.tile)[dk?'dark':'light'],dk,'g'+(i+1)):f?picTh(f):'';
+    return`<button data-gm="${i+1}" class="${i+1===S._real&&S.bgm!=='plain'?'cur':''}"><span class="th">${th}</span><span class="cap"><b>${n}</b><span>${cnt} photo${cnt===1?'':'s'}</span></span></button>`}).join('')
+    +(()=>{const np=catPics(13).filter(p=>!p.hid);return`<button data-gm="13"><span class="th">${np[0]?picTh(np[0]):''}</span><span class="cap"><b>Nature photos</b><span>${np.length} photos, all year</span></span></button>`})();
 }
-document.querySelector('[data-open="gallery"]').addEventListener('click',()=>{galView=0;renderGal()});
-$('#gal').addEventListener('click',e=>{
-  if(e.target.closest('#galBack')){galView=0;renderGal();$('#gallery .pane').scrollTop=0;return}
-  const pc=e.target.closest('[data-pic]');if(pc){closeP();location.hash='pic-'+pc.dataset.pic;return}
-  const b=e.target.closest('[data-gm]');if(!b)return;const m=+b.dataset.gm;
-  /* with the month photos: open that month's photos; otherwise preview the month straight away */
-  if(S.bgm==='cal'){galView=m;renderGal();$('#gallery .pane').scrollTop=0;return}
-  closeP();location.hash=m===S._real?'':'month-'+m});
+function renderPic(p){
+  const dk=isDark(),pal=P(p.pal[dk?0:1]),i=catPics(galView).indexOf(p)+1;
+  $('#gal').innerHTML=`<div class="galHead"><button class="btn" id="galBack">${ic('chev')}${esc(catName(galView))}</button><h3>Photo ${i}</h3></div>
+  <div class="pd"><div class="pdImg"><img alt="" src="${p.u}" style="object-position:${p.pos}"></div><div class="pdSet">
+    <div class="btns" style="margin-top:0"><button class="btn pri" data-pa="prev">${ic('eye')}Preview on the clock</button></div>
+    <label class="f">Light or dark${S.mode==='bg'?'':' (when Mode is Match the background)'}</label>
+    <div class="seg"><button data-th="l" aria-pressed="${p.th==='l'}">Light</button><button data-th="d" aria-pressed="${p.th==='d'}">Dark</button></div>
+    <label class="f" for="pdCol">Colours${S.theme==='month'?'':' (when Colours is Match the background)'}</label>
+    <div class="colRow"><input type="color" id="pdCol" value="${pal.tile}" aria-label="Choose a colour"><span class="sws" id="pdSw">${['bg','panel','tile','acc'].map(k=>`<i style="background:${pal[k]}"></i>`).join('')}</span><button class="btn" data-pa="col0"${S.pcol[p.k]?'':' disabled'}>Reset colours</button></div>
+    ${p.n0?`<label class="f">Kind of nature photo</label><div class="seg"><button data-nat="c" aria-pressed="${p.nat==='c'}">☾ Calm (Muḥarram and Ṣafar too)</button><button data-nat="b" aria-pressed="${p.nat==='b'}">Bright</button></div>`:''}
+    <div class="btns">${p.up?`<button class="btn" data-pa="del">${ic('trash')}${galDel===p.k?'Tap again to remove':'Remove photo'}</button>`:`<button class="btn" data-pa="hide">${ic('eye')}${p.hid?'Show this photo again':'Hide this photo'}</button>`}</div>
+    ${p.hid?'<p class="muted">Hidden photos are never shown on the clock.</p>':''}
+  </div></div>`;
+}
+/* added photos: cropped to 16:9 at 1920 × 1080, with colours and a mode worked out from the picture */
+async function prepPhoto(f){
+  const bm=await createImageBitmap(f),W=1920,H=1080,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d'),sc=Math.max(W/bm.width,H/bm.height),w=bm.width*sc,h=bm.height*sc;g.drawImage(bm,(W-w)/2,(H-h)/2,w,h);
+  const q=document.createElement('canvas');q.width=64;q.height=36;const qg=q.getContext('2d');qg.drawImage(c,0,0,64,36);const d=qg.getImageData(0,0,64,36).data;
+  const bins=Array.from({length:12},()=>({n:0,s:0,v:0}));let lum=0,ln=0,sat=0;
+  for(let i=0;i<d.length;i+=4){const[hh,sa,l]=rgbHSL(d[i],d[i+1],d[i+2]);sat+=sa;if(sa>.06){const b=bins[Math.floor(hh/30)%12];b.n++;b.s+=sa;b.v+=sa*Math.min(1,l*2.5)}if(i/4<64*36*.65){lum+=(.299*d[i]+.587*d[i+1]+.114*d[i+2])/255;ln++}}
+  const hb=i=>i*30+15,dom=bins.map((b,i)=>[i,b.n*(.3+(b.n?b.s/b.n:0))]).sort((a,b)=>b[1]-a[1])[0][0],viv=bins.map((b,i)=>[i,b.v]).sort((a,b)=>b[1]-a[1]),a1=viv[0][0],a2=viv.find(([i,v])=>v>0&&Math.min(Math.abs(i-a1),12-Math.abs(i-a1))>=2);
+  const h1=sat/(64*36)<.08?hb(a1):hb(dom),pal=palFrom(h1,hb(a1),a2?hb(a2[0]):hb(a1)+35);
+  const blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.88));if(!blob)throw 0;
+  return{blob,pal,th:lum/ln<.45?'d':'l'}}
+async function addPhoto(f,m){const r=await prepPhoto(f),id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);await iput('up-'+id,r.blob);UPURL[id]=URL.createObjectURL(r.blob);UPS.push({id,m,th:r.th,pal:r.pal});store.set('ups',UPS)}
+async function loadUps(){for(const u of UPS)if(!UPURL[u.id]){const b=await iget('up-'+u.id);if(b)UPURL[u.id]=URL.createObjectURL(b)}buildPics()}
+/* photos added with the old "Photos I add on this device" option become added photos for that month (or nature) */
+async function migrateOld(){if(S.v4)return;S.v4=1;if(S.bgm==='photo')S.bgm='cal';save();for(let m=0;m<=12;m++){const b=await iget('bg-'+m);if(!b)continue;try{await addPhoto(b,m);await idel('bg-'+m)}catch(e){}}}
+$('#upFile').addEventListener('change',async e=>{const fs=[...e.target.files],m=galView===13?0:galView;e.target.value='';if(!fs.length)return;toast('Adding '+fs.length+' photo'+(fs.length>1?'s':'')+'…');let n=0;
+  for(const f of fs){try{await addPhoto(f,m);n++}catch(err){}}buildPics();renderGal();toast(n?`Added ${n} photo${n>1?'s':''}.`:'That photo could not be added.')});
+$('[data-open="gallery"]').addEventListener('click',()=>{galView=0;galPic='';renderGal()});
+$('#gal').addEventListener('click',async e=>{
+  const pane=$('#gallery .pane');
+  if(e.target.closest('#galBack')){if(galPic)galPic='';else galView=0;galDel='';renderGal();pane.scrollTop=0;return}
+  if(e.target.closest('#galAdd')){$('#upFile').click();return}
+  const sc=e.target.closest('[data-scn]');if(sc){closeP();location.hash=+sc.dataset.scn===S._real?'':'month-'+sc.dataset.scn;return}
+  const gm=e.target.closest('[data-gm]');if(gm){galView=+gm.dataset.gm;renderGal();pane.scrollTop=0;return}
+  const pk=e.target.closest('[data-pk]');if(pk){galPic=pk.dataset.pk;galDel='';renderGal();pane.scrollTop=0;return}
+  const p=ALLPICS.find(x=>x.k===galPic);if(!p)return;const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.th){if(b.dataset.th===p.th0)delete S.pth[p.k];else S.pth[p.k]=b.dataset.th}
+  else if(b.dataset.nat){if(b.dataset.nat===p.n0)delete S.natOv[p.k];else S.natOv[p.k]=b.dataset.nat}
+  else if(b.dataset.pa==='prev'){closeP();location.hash='pic-'+p.k;return}
+  else if(b.dataset.pa==='col0')delete S.pcol[p.k];
+  else if(b.dataset.pa==='hide')S.hide=p.hid?S.hide.filter(k=>k!==p.k):[...S.hide,p.k];
+  else if(b.dataset.pa==='del'){if(galDel!==p.k){galDel=p.k;renderGal();return}const id=p.k.slice(2);UPS=UPS.filter(u=>u.id!==id);store.set('ups',UPS);await idel('up-'+id);try{URL.revokeObjectURL(UPURL[id])}catch(_){}delete UPURL[id];for(const o of[S.pth,S.pcol,S.natOv])delete o[p.k];galPic='';galDel=''}
+  else return;
+  refreshPics();renderGal()});
+/* the colour picker changes the clock as you drag; it is saved when you let go */
+$('#gal').addEventListener('input',e=>{if(e.target.id!=='pdCol')return;const p=ALLPICS.find(x=>x.k===galPic);if(!p)return;S.pcol[p.k]=e.target.value;buildPics();applyTheme();const pal=P(ALLPICS.find(x=>x.k===galPic).pal[isDark()?0:1]);$('#pdSw').innerHTML=['bg','panel','tile','acc'].map(k=>`<i style="background:${pal[k]}"></i>`).join('')});
+$('#gal').addEventListener('change',e=>{if(e.target.id==='pdCol'){save();const r=$('[data-pa="col0"]');if(r)r.disabled=false}});
 $('#prevX').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);recompute(new Date());tick()};
 
 /* ---- settings ---- */
 $('#sCity').innerHTML='<optgroup label="Your own times"><option>Custom timetable</option></optgroup><optgroup label="Timings from time.masumeen.org">'+MASUMEEN.map(c=>`<option>${c[0]}</option>`).join('')+'</optgroup><optgroup label="Calculated (Jaʿfarī method)">'+CITIES.slice(MASUMEEN.length+1).map(c=>`<option>${c[0]}</option>`).join('')+'<option value="custom">Custom location…</option></optgroup>';
 $('#sTheme').innerHTML='<option value="month">Match the background</option>'+Object.entries(THEMES).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');
-$('#pMonth').innerHTML='<option value="0">Every month (when none is set)</option>'+MONTHS.map((n,i)=>`<option value="${i+1}">${n}</option>`).join('');
+['#sWxH','#sWxD'].forEach((id,j)=>$(id).innerHTML=[0,1,2,3,4,5,6,7].map(n=>`<option value="${n}">${n?n+' '+(j?'day':'hour')+(n>1?'s':''):'None'}</option>`).join(''));
 $('#sShow').innerHTML=ALLROWS.map(([k,n])=>`<label><input type="checkbox" data-show="${k}"> ${n}</label>`).join('');
 $('#sAz').innerHTML=ROWS.map(([k,n])=>`<div class="azr"><label class="chk"><input type="checkbox" data-az="${k}"> ${k==='imsak'?'Imsāk reminder (chime)':n}</label><span></span><button class="btn" data-aztest="${k}" aria-label="Play ${n} at this volume">${ic('play')}</button><div class="vol"><span class="muted">Volume</span><input type="range" min="5" max="100" step="5" data-azv="${k}" aria-label="${n} volume"><output></output></div></div>`).join('');
 $('#sAz').addEventListener('click',e=>{const b=e.target.closest('[data-aztest]');if(!b)return;unlock();const k=b.dataset.aztest;if(k==='imsak')chime(S.azv.imsak);else playAdhan('test',S.azv[k])});
 function fillS(){
   $('#sCity').value=CITIES.some(c=>c[0]===S.city)?S.city:'custom';$('#custom').hidden=$('#sCity').value!=='custom';
-  $('#sLat').value=S.lat;$('#sLng').value=S.lng;$('#sTz').value=S.tz;$('#sFmt').value=S.fmt;$('#sMot').value=S.mot||'off';$('#sMotS').value=S.motS||'med';$('#sMotA').value=S.motA;$('#sMotB').value=S.motB;$('#motT').hidden=S.mot!=='custom';$('#sRot').value=S.rot;$('#sMix').value=S.mix||'1:2';$('#sOp').value=S.tr;$('#sOpV').textContent=S.tr+'%';$('#rotBox').hidden=!(S.bgm==='cal'||S.bgm==='photo');$('#mixBox').hidden=S.bgm!=='cal';$('#sAon').value=S.aon;$('#sAonA').value=S.aonA;$('#sAonB').value=S.aonB;$('#aonT').hidden=S.aon!=='custom';$('#sOff').value=S.scr||'off';$('#sWx').value=S.wx==='f'?'f':'c';$('#sWxv').value=S.wxv||'hours';$('#sSleep').value=S.sleep||0;$('#sAdj').value=S.adj;
-  $('#sMode').value=S.mode;$('#sTheme').value=S.theme;$('#sBg').value=S.bgm;$('#pMonth').value=S._m||1;
+  $('#sLat').value=S.lat;$('#sLng').value=S.lng;$('#sTz').value=S.tz;$('#sFmt').value=S.fmt;$('#sMot').value=S.mot||'off';$('#sMotS').value=S.motS||'med';$('#sMotA').value=S.motA;$('#sMotB').value=S.motB;$('#motT').hidden=S.mot!=='custom';$('#sRot').value=S.rot;$('#sMix').value=S.mix||'1:2';$('#rotBox').hidden=!(S.bgm==='cal'||S.bgm==='photo');$('#mixBox').hidden=S.bgm!=='cal';$('#sAon').value=S.aon;$('#sAonA').value=S.aonA;$('#sAonB').value=S.aonB;$('#aonT').hidden=S.aon!=='custom';$('#sWx').value=S.wx==='f'?'f':'c';$('#sWxH').value=String(S.wxh);$('#sWxD').value=String(S.wxd);$('#sWxFl').value=S.wxFl?'1':'0';$('#sWxA').value=S.wxA?'1':'0';fillBox();$('#sSleep').value=S.sleep||0;$('#sAdj').value=S.adj;
+  $('#sMode').value=S.mode;$('#sTheme').value=S.theme;$('#sBg').value=S.bgm;
   const L=loc(),[y,mo]=ymd(new Date(),L.tz);$('#ttYear').value=mo===12?y+1:y;
   $$('[data-az]').forEach(c=>c.checked=!!S.az[c.dataset.az]);
   $$('[data-azv]').forEach(c=>{c.value=S.azv[c.dataset.azv];c.parentNode.querySelector('output').textContent=c.value+'%'});
-  $('#sNav').value=S.navh?'1':'0';fillLook();$('#cW').value=S.camW||'off';$('#cH').value=String(S.camH||20);zoneSum();
+  $('#sNav').value=S.navh?'1':'0';fillLook();$('#cW').value=S.camW||'off';$('#cH').value=String(S.camH||20);
   $$('[data-show]').forEach(c=>c.checked=S.show.includes(c.dataset.show));
 }
 function applyS(){
   const c=$('#sCity').value;S.city=c;$('#custom').hidden=c!=='custom';
   S.lat=+$('#sLat').value||0;S.lng=+$('#sLng').value||0;
   const tz=$('#sTz').value.trim();try{new Intl.DateTimeFormat('en',{timeZone:tz});S.tz=tz}catch(e){if(tz)toast('That time zone was not recognised. Try a name like America/Toronto.')}
-  S.fmt=$('#sFmt').value;S.mot=$('#sMot').value;S.motS=$('#sMotS').value;S.motA=$('#sMotA').value||'21:00';S.motB=$('#sMotB').value||'07:00';$('#motT').hidden=S.mot!=='custom';if(window.MihrabApp&&MihrabApp.alarmStatus)setTimeout(()=>{try{renderAlarmStatus()}catch(e){}},400);S.rot=+$('#sRot').value;S.mix=$('#sMix').value;S.tr=+$('#sOp').value;S.aon=$('#sAon').value;S.aonA=$('#sAonA').value||'07:00';S.aonB=$('#sAonB').value||'22:00';$('#aonT').hidden=S.aon!=='custom';$('#rotBox').hidden=!(S.bgm==='cal'||S.bgm==='photo');$('#mixBox').hidden=S.bgm!=='cal';applyGlass();S.scr=$('#sOff').value;if(window.MihrabApp&&MihrabApp.sleepMode)MihrabApp.sleepMode(S.scr);S.wx=$('#sWx').value;S.wxv=$('#sWxv').value;renderWx();S.sleep=+$('#sSleep').value;S.adj=+$('#sAdj').value;S.snd=$('#sSnd').value;S.mode=$('#sMode').value;S.theme=$('#sTheme').value;S.bgm=$('#sBg').value;
+  S.fmt=$('#sFmt').value;S.mot=$('#sMot').value;S.motS=$('#sMotS').value;S.motA=$('#sMotA').value||'21:00';S.motB=$('#sMotB').value||'07:00';$('#motT').hidden=S.mot!=='custom';if(window.MihrabApp&&MihrabApp.alarmStatus)setTimeout(()=>{try{renderAlarmStatus()}catch(e){}},400);S.rot=+$('#sRot').value;S.mix=$('#sMix').value;S.aon=$('#sAon').value;S.aonA=$('#sAonA').value||'07:00';S.aonB=$('#sAonB').value||'22:00';$('#aonT').hidden=S.aon!=='custom';$('#rotBox').hidden=!(S.bgm==='cal'||S.bgm==='photo');$('#mixBox').hidden=S.bgm!=='cal';applyGlass();S.wx=$('#sWx').value;const a0=S.wxA;S.wxh=+$('#sWxH').value;S.wxd=+$('#sWxD').value;S.wxFl=+$('#sWxFl').value;S.wxA=+$('#sWxA').value;if(S.wxA&&!a0)wxAt=0;renderWx();S.sleep=+$('#sSleep').value;S.adj=+$('#sAdj').value;S.snd=$('#sSnd').value;S.mode=$('#sMode').value;S.theme=$('#sTheme').value;S.bgm=$('#sBg').value;
   $$('[data-az]').forEach(x=>S.az[x.dataset.az]=x.checked);
   $$('[data-azv]').forEach(x=>S.azv[x.dataset.azv]=+x.value);
   S.navh=$('#sNav').value==='1';applyNav();
-  const w0=S.camW+':'+S.camH;S.camW=$('#cW').value;S.camH=+$('#cH').value;if(w0!==S.camW+':'+S.camH)pushWatch();zoneSum();
+  const w0=S.camW+':'+S.camH;S.camW=$('#cW').value;S.camH=+$('#cH').value;if(w0!==S.camW+':'+S.camH)pushWatch();
   const sh=[...$$('[data-show]')].filter(x=>x.checked).map(x=>x.dataset.show);if(sh.length)S.show=sh;else $$('[data-show]').forEach(c=>c.checked=S.show.includes(c.dataset.show));
   save();recompute(new Date());tick();
 }
 $$('#settings select:not(#pMonth):not(#cQ):not(#cBlur),#settings input:not([type=file]):not(#ttYear):not(#camSec input):not([data-wg]),#azBox select,#azBox input').forEach(el=>el.addEventListener('change',applyS));
-$('#sOp').addEventListener('input',e=>{S.tr=+e.target.value;$('#sOpV').textContent=S.tr+'%';applyGlass()});
-$('#pFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const m=+$('#pMonth').value;try{await iput('bg-'+m,f);S.bgm='photo';$('#sBg').value='photo';save();bgKey='';applyTheme();$('#pMsg').textContent=`Photo saved for ${m?MONTHS[m-1]:'every month'}.`}catch(err){$('#pMsg').textContent='This browser could not save the photo.'}e.target.value=''});
-$('#pDel').onclick=async()=>{const m=+$('#pMonth').value;await idel('bg-'+m);bgKey='';applyTheme();$('#pMsg').textContent=`Photo removed for ${m?MONTHS[m-1]:'every month'}.`};
+/* boxes on the clock: transparency, corners, blur (Manage backgrounds) */
+const BOX=[['#sOp','tr','%'],['#sRad','wr','px'],['#sBlr','wb','px']];
+function fillBox(){for(const[id,k,u]of BOX){$(id).value=S[k];$(id+'V').textContent=S[k]+u}}
+for(const[id,k,u]of BOX){$(id).addEventListener('input',e=>{S[k]=+e.target.value;$(id+'V').textContent=S[k]+u;applyGlass();fitSoon()});$(id).addEventListener('change',()=>{save();camSig='';syncCam()})}
+$('#boxReset').onclick=()=>{S.tr=45;S.wr=20;S.wb=12;fillBox();applyGlass();save();camSig='';syncCam()};
 
 /* ---- widgets: layout, editor, text fitting ---- */
 const WG=['clock','weather','times','camera'],WG_NAME={clock:'Clock and date',weather:'Weather',times:'Prayer times',camera:'Live camera'};
@@ -983,7 +1074,7 @@ function placeW(el,r){el.style.left=r.x+'%';el.style.top=r.y+'%';el.style.width=
 function applyLayout(){const L=lay();for(const w of WG){const el=wEl(w);placeW(el,L[w]);el.classList.toggle('on',!!L[w].on&&avail(w))}
   $('#wCam').hidden=!camReady;$('#camTxt').textContent=camReady?'Live camera':'Set up the camera in Settings → Camera';renderWgList();fitSoon();syncCam()}
 function fitW(el){const c=el.querySelector('.wc');if(!c||!c.clientWidth||el.dataset.w==='camera')return;let lo=.2,hi=5;
-  const ok=k=>{c.style.setProperty('--k',k);if(c.scrollHeight>c.clientHeight+1||c.scrollWidth>c.clientWidth+1)return false;const b=c.getBoundingClientRect(),cs=getComputedStyle(c),pl=parseFloat(cs.paddingLeft)*.6,pr=parseFloat(cs.paddingRight)*.6,pt=parseFloat(cs.paddingTop)*.5,pb=parseFloat(cs.paddingBottom)*.5;
+  const ok=k=>{c.style.setProperty('--k',k);if(c.scrollHeight>c.clientHeight+1||c.scrollWidth>c.clientWidth+1)return false;const b=c.getBoundingClientRect(),cs=getComputedStyle(c),pl=parseFloat(cs.paddingLeft)*.6,pr=el.classList.contains('hasAl')?Math.max(52,parseFloat(cs.paddingRight)*.6):parseFloat(cs.paddingRight)*.6,pt=parseFloat(cs.paddingTop)*.5,pb=parseFloat(cs.paddingBottom)*.5;
     for(const e of c.querySelectorAll('*')){const r=e.getBoundingClientRect();if(!r.width&&!r.height)continue;if(r.right>b.right-pr+1||r.bottom>b.bottom-pb+1||r.left<b.left+pl-1||r.top<b.top+pt-1)return false}return true};
   for(let i=0;i<11;i++){const m=(lo+hi)/2;if(ok(m))lo=m;else hi=m}c.style.setProperty('--k',lo.toFixed(3))}
 function fitSoon(){cancelAnimationFrame(fitT);fitT=requestAnimationFrame(()=>$$('.wg.on').forEach(fitW))}
@@ -1012,6 +1103,8 @@ $('#stage').addEventListener('pointerdown',e=>{if(!editing)return;const el=e.tar
     const R=lay()[w];Object.assign(R,{x:q(x),y:q(y),w:q(ww),h:q(hh)});placeW(el,R);fitW(el)};
   const up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up);save()};
   el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)});
+/* tap the alert icon to read the alert */
+$('#wxAl').addEventListener('click',e=>{e.stopPropagation();if(editing||!WXA.length)return;const t=$('#toast');t.textContent=WXA.map(p=>capF(p.alert_name_en)+': '+String(p.alert_text_en||'').split('\n')[0]).join('  ·  ');t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',15000)});
 /* tap the weather to open The Weather Network */
 $('#wx .wxIn').addEventListener('click',()=>{if(editing)return;const A=window.MihrabApp;
   if(A&&A.openApp)A.openApp('com.pelmorex.WeatherEyeAndroid','https://www.theweathernetwork.com/');else window.open('https://www.theweathernetwork.com/','_blank','noopener')});
@@ -1019,7 +1112,7 @@ $('#wx .wxIn').addEventListener('click',()=>{if(editing)return;const A=window.Mi
 function syncCam(){const A=window.MihrabApp;if(!A||!A.camBox)return;const el=$('#wCam');
   const vis=el.classList.contains('on')&&camReady&&!editing&&!document.body.classList.contains('adhan')&&!document.querySelector('.sheet.open')&&!sleepEl.classList.contains('on')&&!document.hidden&&!location.hash;
   let r=[0,0,0,0];if(vis){const b=el.getBoundingClientRect(),d=devicePixelRatio||1;r=[b.left,b.top,b.width,b.height].map(v=>Math.round(v*d))}
-  const sig=vis+':'+r;if(sig===camSig)return;camSig=sig;try{A.camBox(r[0],r[1],r[2],r[3],Math.round(20*(devicePixelRatio||1)),vis)}catch(e){}}
+  const rad=Math.round((S.wr==null?20:S.wr)*(devicePixelRatio||1)),sig=vis+':'+r+':'+rad;if(sig===camSig)return;camSig=sig;try{A.camBox(r[0],r[1],r[2],r[3],rad,vis)}catch(e){}}
 {const mo=new MutationObserver(()=>syncCam());mo.observe(document.body,{attributes:true,attributeFilter:['class']});$$('.sheet').forEach(x=>mo.observe(x,{attributes:true,attributeFilter:['class']}));mo.observe(sleepEl,{attributes:true,attributeFilter:['class']})}
 document.addEventListener('visibilitychange',()=>{camSig='';syncCam()});
 /* ---- adhān wake-up alarms (Android app) ---- */
@@ -1057,26 +1150,7 @@ $('#cBlur').addEventListener('change',e=>{e.stopPropagation();S.camBlur=+e.targe
 $('#cDark').addEventListener('change',e=>{S.camDark=+e.target.value;save();pushLook()});
 $('#cDark').addEventListener('input',e=>{$('#cDarkO').textContent=e.target.value+'%'});
 $('#cLookTry').onclick=()=>{const A=window.MihrabApp;if(!A)return;closeP();setTimeout(()=>{pushLook();setTimeout(()=>A.openCamera&&A.openCamera(),400)},500)};
-function pushWatch(){const A=window.MihrabApp;if(!A||!A.setWatch)return;try{A.setWatch(JSON.stringify({mode:S.camW||'off',hold:+S.camH||20,zone:S.camZ||''}))}catch(e){}setTimeout(renderWatch,2500);zoneSum()}
-/* ---- detection area: 16 x 9 squares over the camera picture ---- */
-const ZN=16*9;let zDraft='',zPaint=null;
-function zoneSum(){const z=S.camZ||'',n=(z.match(/1/g)||[]).length;$('#zoneSum').textContent=!z||n===0||n===ZN?'Watching the whole picture':`Watching ${n} of ${ZN} squares`;$('#zoneBox').hidden=(S.camW||'off')==='off'}
-function zoneDraw(){$('#zoneGrid').innerHTML=[...zDraft].map((c,i)=>`<i data-z="${i}" class="${c==='1'?'on':''}"></i>`).join('')}
-function zoneSet(i,v){if(i<0||zDraft[i]===v)return;zDraft=zDraft.slice(0,i)+v+zDraft.slice(i+1);const el=$('#zoneGrid').children[i];if(el)el.classList.toggle('on',v==='1')}
-function zoneAt(e){const r=$('#zoneStage').getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*16),y=Math.floor((e.clientY-r.top)/r.height*9);return x<0||y<0||x>15||y>8?-1:y*16+x}
-function zoneSnap(){const A=window.MihrabApp;$('#zoneMsg').textContent='Getting a picture from the camera…';if(A&&A.camSnap)A.camSnap();else $('#zoneMsg').textContent='The camera picture is only available in the tablet app.'}
-$('#zoneImg').addEventListener('load',e=>{const im=e.target;if(im.naturalWidth&&im.naturalHeight){S.camAR=im.naturalWidth/im.naturalHeight;save();$('#zoneStage').style.aspectRatio=String(S.camAR)}});
-window.mihrabSnap=d=>{if(d){$('#zoneImg').src=d;$('#zoneMsg').textContent=''}else $('#zoneMsg').textContent='Couldn\'t get a picture from the camera. Check that HTTP or HTTPS is turned on for the camera, then tap New picture.'};
-$('#zoneEdit').onclick=()=>{if(S.camAR)$('#zoneStage').style.aspectRatio=String(S.camAR);const z=S.camZ||'';zDraft=z.length===ZN?z:'1'.repeat(ZN);zoneDraw();$('#zoneEd').hidden=false;zoneSnap()};
-$('#zoneStage').addEventListener('pointerdown',e=>{const i=zoneAt(e);if(i<0)return;e.preventDefault();$('#zoneStage').setPointerCapture(e.pointerId);zPaint=zDraft[i]==='1'?'0':'1';zoneSet(i,zPaint)});
-$('#zoneStage').addEventListener('pointermove',e=>{if(zPaint)zoneSet(zoneAt(e),zPaint)});
-['pointerup','pointercancel'].forEach(t=>$('#zoneStage').addEventListener(t,()=>{zPaint=null}));
-$('#zoneAll').onclick=()=>{zDraft='1'.repeat(ZN);zoneDraw()};
-$('#zoneNone').onclick=()=>{zDraft='0'.repeat(ZN);zoneDraw()};
-$('#zoneSnap').onclick=zoneSnap;
-$('#zoneCancel').onclick=()=>{$('#zoneEd').hidden=true};
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#zoneEd').hidden)$('#zoneEd').hidden=true});
-$('#zoneSave').onclick=()=>{const n=(zDraft.match(/1/g)||[]).length;if(n===0){$('#zoneMsg').textContent='Choose at least one square, or tap Watch everything.';return}S.camZ=n===ZN?'':zDraft;save();pushWatch();$('#zoneEd').hidden=true;toast(n===ZN?'Watching the whole picture.':'Detection area saved.')};
+function pushWatch(){const A=window.MihrabApp;if(!A||!A.setWatch)return;try{A.setWatch(JSON.stringify({mode:S.camW||'off',hold:+S.camH||20,zone:''}))}catch(e){}setTimeout(renderWatch,2500)}
 function renderWatch(){const A=window.MihrabApp;if(!A||!A.watchStatus)return;let w={};try{w=JSON.parse(A.watchStatus())}catch(e){}
   const on=(S.camW||'off')!=='off',m={ok:w.motion?'Watching the camera for movement.':({person:'Watching the camera for people.',vehicle:'Watching the camera for cars.',both:'Watching the camera for people and cars.'}[S.camW]||'Watching the camera.'),partial:'This camera can only detect some of what you chose; it is watching for what it can.',nosupport:'This camera has no smart detection, so it is watching for movement instead.',unreachable:'Can\'t reach the camera. Check the address, and that HTTP or HTTPS is turned on for the camera in the Reolink app.',login:'The camera didn\'t accept the username or password.',off:$('#cIp').value?'Starting…':'Save the camera\'s address first.'};
   $('#cWStat').innerHTML=on?`<div class="alrow${w.state==='ok'?'':' warn'}"><span>${esc(m[w.state]||'Starting…')}</span></div>`:''}
@@ -1086,7 +1160,7 @@ window.mihrabBack=()=>{if(document.querySelector('.sheet.open'))closeP()};
 if(APP){
   let info={};try{info=JSON.parse(APP.info())}catch(e){}
   $('#camBtn').hidden=false;$('#camSec').hidden=false;$('#fs').hidden=true;
-  if(APP.setAlarms){$('#slpBox').hidden=false;$('#alBox').hidden=false;APP.sleepMode(S.scr||'off');renderAlarmStatus();
+  if(APP.setAlarms){$('#alBox').hidden=false;APP.sleepMode('off');renderAlarmStatus();
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderAlarmStatus()});$('[data-open="settings"]').addEventListener('click',renderAlarmStatus)}
   window.mihrabWake=()=>{unlock();recompute(new Date());tick();wake()};
   $('#camBtn').onclick=()=>APP.openCamera();$('#cOpen').onclick=()=>APP.openCamera();$('#cReo').onclick=()=>APP.openReolink();
@@ -1103,6 +1177,8 @@ if(APP){
   $('#ver').textContent=`Mihrab Home Clock · version ${APP_VERSION} · updated ${APP_UPDATED} · app ${info.version||''}`;
 }else
 $('#ver').textContent=`Mihrab Home Clock · version ${APP_VERSION} · updated ${APP_UPDATED}`;
+if(APP&&APP.night)try{window.mihrabNight(APP.night())}catch(e){}
+migrateOld().then(loadUps).then(()=>{bgKey='';applyTheme();if($('#gallery').classList.contains('open'))renderGal()});
 recompute(new Date());fillS();renderSched();fillS();tick();
 addEventListener('hashchange',()=>{recompute(new Date());tick()});
 applyGlass();applyLayout();applyNav();

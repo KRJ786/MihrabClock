@@ -118,6 +118,11 @@ jobs:
               <queries>
                   <package android:name="com.mcu.reolink" />
                   <package android:name="com.pelmorex.WeatherEyeAndroid" />
+                  <!-- lets the clock list the tablet's apps for shortcuts -->
+                  <intent>
+                      <action android:name="android.intent.action.MAIN" />
+                      <category android:name="android.intent.category.LAUNCHER" />
+                  </intent>
               </queries>
               <application
                   android:label="@string/app_name"
@@ -867,6 +872,11 @@ jobs:
           import android.webkit.ValueCallback;
           import android.webkit.WebResourceResponse;
           import android.content.pm.PackageInfo;
+          import android.content.pm.ResolveInfo;
+          import android.graphics.drawable.Drawable;
+          import java.io.ByteArrayOutputStream;
+          import java.util.List;
+          import org.json.JSONArray;
           import android.app.KeyguardManager;
           import android.os.Build;
           import android.provider.Settings;
@@ -1461,6 +1471,56 @@ jobs:
                       } catch (Exception e) {
                           return "{}";
                       }
+                  }
+
+                  /** App shortcuts: the tablet's apps that can be opened, as [{pkg, label}], sorted by name. */
+                  @JavascriptInterface
+                  public String apps() {
+                      JSONArray a = new JSONArray();
+                      try {
+                          PackageManager pm = getPackageManager();
+                          Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+                          List<ResolveInfo> list = pm.queryIntentActivities(i, 0);
+                          java.util.Collections.sort(list, new ResolveInfo.DisplayNameComparator(pm));
+                          java.util.HashSet<String> seen = new java.util.HashSet<>();
+                          for (ResolveInfo r : list) {
+                              String pkg = r.activityInfo.packageName;
+                              if (pkg.equals(getPackageName()) || !seen.add(pkg)) continue;
+                              JSONObject o = new JSONObject();
+                              o.put("pkg", pkg);
+                              o.put("label", String.valueOf(r.loadLabel(pm)));
+                              a.put(o);
+                          }
+                      } catch (Exception e) { }
+                      return a.toString();
+                  }
+
+                  /** An app's icon as a small PNG data URL, for shortcut buttons. */
+                  @JavascriptInterface
+                  public String appIcon(String pkg) {
+                      try {
+                          Drawable d = getPackageManager().getApplicationIcon(pkg);
+                          int n = 128;
+                          Bitmap b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
+                          Canvas c = new Canvas(b);
+                          d.setBounds(0, 0, n, n);
+                          d.draw(c);
+                          ByteArrayOutputStream out = new ByteArrayOutputStream();
+                          b.compress(Bitmap.CompressFormat.PNG, 100, out);
+                          return "data:image/png;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+                      } catch (Exception e) { return ""; }
+                  }
+
+                  /** Open another app from a shortcut. */
+                  @JavascriptInterface
+                  public boolean openApp(String pkg) {
+                      try {
+                          Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
+                          if (i == null) return false;
+                          i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                          startActivity(i);
+                          return true;
+                      } catch (Exception e) { return false; }
                   }
 
                   /** The page asks whether the tablet is in dark mode. */
